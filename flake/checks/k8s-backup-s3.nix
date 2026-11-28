@@ -82,6 +82,12 @@
   splitMirror = evaluate splitPolicy;
   splitBaseIncremental = evaluate (mirrorPolicy // {mirrorFullVerificationDay = "Sat";});
   splitIncremental = evaluate (splitPolicy // {mirrorFullVerificationDay = "Sat";});
+  splitDisabled = evaluate (splitPolicy // {mirrorDefaultSourceEnabled = false;});
+  splitDisabledIncremental = evaluate (splitPolicy
+    // {
+      mirrorDefaultSourceEnabled = false;
+      mirrorFullVerificationDay = "Sat";
+    });
   extraSource = builtins.head splitPolicy.mirrorExtraSources;
   disabled = evaluate {enable = false;};
   evaluateLocalBackup = localBackup:
@@ -175,6 +181,12 @@ in
   assert builtins.elem "source_extra_access_key:/run/credentials/k8s-backup-extra-access"
   splitMirror.config.systemd.services.k8s-backup-s3-mirror.serviceConfig.LoadCredential;
   assert fails (zfsPolicy // {mirrorExtraSources = splitPolicy.mirrorExtraSources;});
+  assert mirror.config.services.k8s-backup-s3.mirrorDefaultSourceEnabled;
+  # Disabling the default source needs another source to mirror from.
+  assert fails (mirrorPolicy // {mirrorDefaultSourceEnabled = false;});
+  assert !(fails (splitPolicy // {mirrorDefaultSourceEnabled = false;}));
+  # Without a mirror the option has no effect.
+  assert !(fails (zfsPolicy // {mirrorDefaultSourceEnabled = false;}));
   assert fails (splitPolicy // {mirrorExtraSources = [extraSource extraSource];});
   assert fails (splitPolicy // {mirrorExtraSources = [(extraSource // {name = "source";})];});
   assert fails (splitPolicy // {mirrorExtraSources = [extraSource (extraSource // {name = "other";})];});
@@ -252,6 +264,8 @@ in
         ${pkgs.writeText "xyz-local-backup-disabled-fixture.sh" (builtins.unsafeDiscardStringContext directLocalBackupPackage.text)} \
         ${pkgs.writeText "k8s-backup-s3-split-fixture.sh" splitMirror.config.systemd.services.k8s-backup-s3-mirror.script} \
         ${pkgs.writeText "k8s-backup-s3-split-base-incremental-fixture.sh" splitBaseIncremental.config.systemd.services.k8s-backup-s3-mirror.script} \
-        ${pkgs.writeText "k8s-backup-s3-split-incremental-fixture.sh" splitIncremental.config.systemd.services.k8s-backup-s3-mirror.script}
+        ${pkgs.writeText "k8s-backup-s3-split-incremental-fixture.sh" splitIncremental.config.systemd.services.k8s-backup-s3-mirror.script} \
+        ${pkgs.writeText "k8s-backup-s3-split-disabled-fixture.sh" splitDisabled.config.systemd.services.k8s-backup-s3-mirror.script} \
+        ${pkgs.writeText "k8s-backup-s3-split-disabled-incremental-fixture.sh" splitDisabledIncremental.config.systemd.services.k8s-backup-s3-mirror.script}
       touch "$out"
     ''

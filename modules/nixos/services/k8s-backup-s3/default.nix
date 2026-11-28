@@ -133,6 +133,27 @@ in {
       '';
     };
 
+    mirrorDefaultSourceEnabled = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Whether a mirror pass reads mirrorSourceEndpoint. With false, a pass sends
+        it no request at all: it plans and mirrors only the mirrorExtraSources
+        buckets and logs that the default source's buckets were skipped. Their
+        replica buckets stay as last mirrored, neither updated nor deleted, and the
+        default-source-had-buckets record is neither checked nor written. Such a
+        pass verifies only the planned buckets (its snapshot still covers the
+        whole dataset, the skipped buckets at their last mirrored state), yet advances
+        last-verified and, when full, last-full and clears full-pending, as any
+        pass does. Each skipped bucket leaves the plan and so loses its full-pass
+        marker; once re-enabled, every default-source bucket therefore gets a full
+        sync (with --delete-after) and verification in the first pass, whatever
+        its scope, so nothing written while disabled is missed. Requires at least
+        one entry in mirrorExtraSources. For a default source that is out of
+        service, so that it cannot block or delay the other sources.
+      '';
+    };
+
     mirrorSchedule = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -173,8 +194,8 @@ in {
               Buckets mirrored from this source instead of from mirrorSourceEndpoint.
               The credentials need only list and read them; the source need not
               allow listing its buckets. A pass fails if mirrorSourceEndpoint also
-              lists one of them, rather than mirror two sources into one replica
-              bucket.
+              lists one of them (checked only while mirrorDefaultSourceEnabled),
+              rather than mirror two sources into one replica bucket.
             '';
           };
           accessKeyFile = lib.mkOption {
@@ -348,6 +369,10 @@ in {
       {
         assertion = extraSources == [] || mirrorEnabled;
         message = "services.k8s-backup-s3.mirrorExtraSources requires mirrorSourceEndpoint.";
+      }
+      {
+        assertion = cfg.mirrorDefaultSourceEnabled || !mirrorEnabled || extraSources != [];
+        message = "services.k8s-backup-s3.mirrorDefaultSourceEnabled = false requires at least one mirrorExtraSources entry.";
       }
       {
         assertion = let
@@ -792,18 +817,26 @@ in {
           sleep 2
         done
 
-        # Keep the listing in a checked pipeline. Process substitution would
-        # hide an endpoint failure from mapfile and could accept a partial list.
-        rclone lsjson --dirs-only source: \
-          | jq -r '.[] | select(.IsDir == true) | .Path' >"$inventory_dir/buckets"
-        mapfile -t buckets <"$inventory_dir/buckets"
-        # The default source once listed buckets in a verified pass: an empty
-        # listing now is far more likely a lost or misconfigured source than an
-        # intended change, so refuse before any change. An operator who empties
-        # it on purpose removes this record.
-        if [ "''${#buckets[@]}" -eq 0 ] && [ -e "$STATE_DIRECTORY/default-source-had-buckets" ]; then
-          echo "the default backup source lists no buckets, but a verified pass saw some; refusing (remove $STATE_DIRECTORY/default-source-had-buckets if it was emptied on purpose)" >&2
-          exit 1
+        default_source_enabled=${lib.boolToString cfg.mirrorDefaultSourceEnabled}
+        buckets=()
+        if [ "$default_source_enabled" = true ]; then
+          # Keep the listing in a checked pipeline. Process substitution would
+          # hide an endpoint failure from mapfile and could accept a partial list.
+          rclone lsjson --dirs-only source: \
+            | jq -r '.[] | select(.IsDir == true) | .Path' >"$inventory_dir/buckets"
+          mapfile -t buckets <"$inventory_dir/buckets"
+          # The default source once listed buckets in a verified pass: an empty
+          # listing now is far more likely a lost or misconfigured source than an
+          # intended change, so refuse before any change. An operator who empties
+          # it on purpose removes this record.
+          if [ "''${#buckets[@]}" -eq 0 ] && [ -e "$STATE_DIRECTORY/default-source-had-buckets" ]; then
+            echo "the default backup source lists no buckets, but a verified pass saw some; refusing (remove $STATE_DIRECTORY/default-source-had-buckets if it was emptied on purpose)" >&2
+            exit 1
+          fi
+        else
+          # Its buckets leave the plan, so they lose their markers below and get
+          # a full pass once it is enabled again.
+          echo "default source disabled (mirrorDefaultSourceEnabled = false); skipped its buckets without contacting it"
         fi
 
         # Each bucket's source remote and bandwidth limit. A bucket that another
@@ -993,7 +1026,7 @@ in {
         # Every bucket passed. A snapshot failure below still fails the service,
         # but does not make the next pass copy this one's objects again.
         write_state last-verified
-        if [ "''${#buckets[@]}" -gt 0 ]; then
+        if [ "$default_source_enabled" = true ] && [ "''${#buckets[@]}" -gt 0 ]; then
           : >"$STATE_DIRECTORY/default-source-had-buckets"
         fi
         if [ "$pass_scope" = full ]; then

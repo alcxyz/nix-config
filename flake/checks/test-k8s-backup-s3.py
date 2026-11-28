@@ -25,6 +25,8 @@ LOCAL_BACKUP_SCRIPT = Path(sys.argv.pop(1)).read_text()
 SPLIT_SCRIPT = Path(sys.argv.pop(1)).read_text()
 SPLIT_BASE_INCREMENTAL_SCRIPT = Path(sys.argv.pop(1)).read_text()
 SPLIT_INCREMENTAL_SCRIPT = Path(sys.argv.pop(1)).read_text()
+SPLIT_DISABLED_SCRIPT = Path(sys.argv.pop(1)).read_text()
+SPLIT_DISABLED_INCREMENTAL_SCRIPT = Path(sys.argv.pop(1)).read_text()
 SNAPSHOT_PROPERTY = "org.nix-config:k8s-backup-s3-mirror"
 DATASET = "fixture/k8s-backups"
 RCLONE = shutil.which("rclone")
@@ -1188,6 +1190,98 @@ class SplitSourceTests(unittest.TestCase):
         self.assertIn("bucket extra-bucket is on the default source but mirrored from another "
                       "source; refusing", result.stderr)
         self.assertFalse([call for call in calls if "sync" in call or "copy" in call])
+
+    def break_default_source(self):
+        """A default source that is down: every listing it answers fails."""
+        self.source.fail_listing = "buckets"
+        self.source.fail_buckets = {"fixture"}
+
+    def test_a_disabled_default_source_is_never_contacted(self):
+        self.break_default_source()
+        # Enabled, the broken default source fails the whole pass, so the extra
+        # bucket is not mirrored either.
+        result, calls = self.run_mirror(success=False)
+        self.assertNotIn("extra-bucket", self.replica.bucket_objects)
+        self.source.requests.clear()
+        (self.state / "full-pending").unlink()
+        # Disabled, the extra bucket is mirrored and verified and the pass
+        # succeeds without one request to the default source.
+        result, calls = self.run_mirror(script=SPLIT_DISABLED_SCRIPT)
+        self.assertIn("default source disabled (mirrorDefaultSourceEnabled = false); "
+                      "skipped its buckets without contacting it", result.stdout)
+        self.assertEqual(self.source.requests, [])
+        self.assertFalse([call for call in calls
+                          if any(argument.startswith("source:") for argument in call)])
+        self.assertIn("verified bucket=extra-bucket", result.stdout)
+        self.assertNotIn("bucket=fixture", result.stdout)
+        self.assertEqual(self.replica.bucket_objects["extra-bucket"],
+                         {"wal/000000010000000000000001": b"wal"})
+        self.assertEqual(self.replica.objects, {})
+        # A normal pass of the planned buckets, but no default-source record.
+        self.assertFalse((self.state / "default-source-had-buckets").exists())
+        self.assertTrue((self.state / "last-verified").exists())
+        self.assertTrue((self.state / "last-full").exists())
+        self.assertFalse((self.state / "full-pending").exists())
+        self.assertEqual(self.markers(), {
+            initialized_marker("extra", self.extra.endpoint, "extra-bucket")})
+
+    def test_a_disabled_default_source_does_not_check_its_record(self):
+        self.run_mirror()
+        self.assertTrue((self.state / "default-source-had-buckets").exists())
+        # The record would refuse an empty listing; disabled, nothing is listed
+        # and the record is kept for when the source returns.
+        self.source.buckets = []
+        result, _ = self.run_mirror(script=SPLIT_DISABLED_SCRIPT)
+        self.assertIn("verified bucket=extra-bucket", result.stdout)
+        self.assertTrue((self.state / "default-source-had-buckets").exists())
+
+    def test_reenabling_the_default_source_gives_its_buckets_a_full_pass(self):
+        self.initialize()
+        self.assertEqual(self.markers(), {
+            initialized_marker("source", self.source.endpoint, "fixture"),
+            initialized_marker("extra", self.extra.endpoint, "extra-bucket")})
+        # Disabled and down: an incremental pass of the extra bucket only, in
+        # which the default bucket leaves the plan and loses its marker.
+        self.break_default_source()
+        self.source.requests.clear()
+        # Backdated, so the pass's advance is visible within one second.
+        verified = int(time.time()) - 7200
+        (self.state / "last-verified").write_text(f"{verified}\n")
+        result, _ = self.run_mirror(script=SPLIT_DISABLED_INCREMENTAL_SCRIPT)
+        self.assertIn("mirror pass scope=incremental", result.stdout)
+        self.assertIn("bucket=extra-bucket scope=incremental", result.stdout)
+        self.assertEqual(self.source.requests, [])
+        self.assertGreater(int((self.state / "last-verified").read_text()), verified)
+        self.assertEqual(self.markers(), {
+            initialized_marker("extra", self.extra.endpoint, "extra-bucket")})
+        # The source returns holding an object written while it was disabled,
+        # older than the last verified pass, and without one the replica still
+        # has. Re-enabled, an incremental pass syncs its bucket in full, which
+        # brings over the one and removes the other.
+        self.source.fail_listing = None
+        self.source.fail_buckets = set()
+        self.source.objects["dump/old"] = b"written while disabled"
+        self.replica.objects["deleted-at-source"] = b"stale"
+        result, calls = self.run_mirror(script=SPLIT_INCREMENTAL_SCRIPT)
+        self.assertIn("mirror pass scope=incremental", result.stdout)
+        self.assertIn("mirror source=source bucket=fixture scope=full", result.stdout)
+        self.assertIn("bucket=extra-bucket scope=incremental", result.stdout)
+        self.assertIn("verified bucket=fixture", result.stdout)
+        self.assertEqual(self.replica.objects,
+                         {KEY: b"checkpoint", "dump/old": b"written while disabled"})
+        self.assertEqual([call[-2] for call in calls if "sync" in call], ["source:fixture"])
+        self.assertEqual(self.markers(), {
+            initialized_marker("source", self.source.endpoint, "fixture"),
+            initialized_marker("extra", self.extra.endpoint, "extra-bucket")})
+
+    def test_an_extra_bucket_failure_still_fails_with_the_default_source_disabled(self):
+        self.break_default_source()
+        self.extra.fail_buckets = {"extra-bucket"}
+        self.run_mirror(success=False, script=SPLIT_DISABLED_SCRIPT)
+        self.assertEqual(self.source.requests, [])
+        self.assertFalse((self.state / "last-verified").exists())
+        self.assertTrue((self.state / "full-pending").exists())
+        self.assertEqual(self.markers(), set())
 
 
 class LocalBackupTests(unittest.TestCase):
