@@ -7,6 +7,12 @@ Forgejo Actions runners for the alcxyz repositories are configured in
 
 ## Labels
 
+While xev is kept out of service (gitops #1318, until about mid-December
+2026), its runners are off: the table and the fast CI section below describe
+the normal setup, with xev. During that time `forgejo-podman` runs on xyz,
+nex and nux, `ci-fast` only on xyz's two slots, and `forgejo-docker` on xyz,
+nex and nux. A `ci-fast` job waits while xyz is held for a game or off.
+
 | Label | Served by | Use for |
 |-------|-----------|---------|
 | `forgejo-podman` | xyz (two slots), xev, nex, nux | The default shared pool for container jobs. |

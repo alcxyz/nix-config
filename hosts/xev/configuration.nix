@@ -216,7 +216,9 @@
   };
 
   services.forgejo-actions-runner = {
-    enable = true;
+    # Off while xev is kept out of service: it freezes, and each freeze kills
+    # the CI job it is running (gitops #1318). Set back to true when it returns.
+    enable = false;
     package = pkgs.callPackage "${inputs.nix-packages}/pkgs/forgejo-runner-cancellation" {};
     # Hold the runners while the disk is low, and report a runner left off
     # (ADR-0106).

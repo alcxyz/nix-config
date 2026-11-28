@@ -11,6 +11,16 @@
   ));
   hasWorkspaceConsumers = builtins.elem pkgs.stdenv.hostPlatform.system workspaceSystems;
 
+  # Runner hosts whose CI runners may be turned off. The runner contracts
+  # skip such a host and fail for any other host left off, or for a host
+  # listed here whose runners are on again. xev is out of service
+  # (gitops #1318); remove it when its runners return.
+  runnersAllowedOff = ["xev"];
+  runnerEnabled = host: host.config.services.forgejo-actions-runner.enable;
+  # Asserts that exactly the allowed hosts among the given ones are off.
+  runnersOffAsAllowed = hosts:
+    lib.all (name: !(runnerEnabled hosts.${name}) == lib.elem name runnersAllowedOff) (lib.attrNames hosts);
+
   mkRepoCheck = name: nativeBuildInputs: command:
     pkgs.runCommand name {inherit nativeBuildInputs src;} ''
       cp -R "$src" source
@@ -190,7 +200,7 @@ in {
   forgejo-orphan-monitor-credential-isolation = import ./forgejo-orphan-monitor-vm.nix {inherit pkgs;};
 
   forgejo-runner-pool-contract = let
-    runnerHosts = {
+    allRunnerHosts = {
       inherit
         (self.nixosConfigurations)
         nex
@@ -199,6 +209,9 @@ in {
         xyz
         ;
     };
+    # The per-runner assertions cover the hosts whose runners are on.
+    runnerHosts = lib.filterAttrs (_: runnerEnabled) allRunnerHosts;
+    onHosts = lib.filter (host: runnerHosts ? ${host});
     runners = lib.mapAttrs (_: host: host.config.services.forgejo-actions-runner) runnerHosts;
     # Jobs per runner (ADR-0041, ADR-0106): every Docker runner and every
     # Podman pool runner takes one. xev, nex and nux run one pool runner, so
@@ -237,13 +250,13 @@ in {
       [runners.${host}.podmanCanary.runnerConfig]
       ++ lib.optional runners.${host}.podmanCanary.secondSlot.enable runners.${host}.podmanCanary.secondSlot.runnerConfig;
   in
-    assert lib.all (runner: runner.enable) (lib.attrValues runners);
+    assert runnersOffAsAllowed allRunnerHosts;
     assert lib.all (runner: runner.podmanStoreReset.enable && runner.runnerHold.diskSpace.enable && runner.runnerHold.alert.enable) (lib.attrValues runners);
     assert runners.xyz.runnerHold.diskSpace.path == "/" && runners.xyz.runnerHold.diskSpace.extraPaths == ["/ext4"];
     # Only xyz holds its runners for games (ADR-0106).
     assert lib.all (host: runners.${host}.runnerHold.game.enable == (host == "xyz")) (lib.attrNames runners);
     assert runnerHosts.xyz.config.services.gameSignal.enable;
-    assert lib.all (host: !runnerHosts.${host}.config.services.gameSignal.enable) ["xev" "nex" "nux"];
+    assert lib.all (host: !allRunnerHosts.${host}.config.services.gameSignal.enable) ["xev" "nex" "nux"];
     assert lib.all (host: runners.${host}.shutdownTimeoutSeconds == expectedShutdown.${host}) (lib.attrNames runners);
     assert lib.all (host: lib.all (unit: unit.serviceConfig.TimeoutStopSec == "${toString (expectedShutdown.${host} + 300)}s") ([runnerUnits.${host}] ++ podmanRunnerUnits runnerHosts.${host})) (lib.attrNames runners);
     # The pressure guard, freeze, standby and hold monitor are retired.
@@ -292,8 +305,8 @@ in {
     # The xyz and xev pool runners serve ci-fast in their pool slots; nex and
     # nux never serve it. The retired ci-fast standby runners stay gone
     # (ADR-0097).
-    assert lib.all (host: hasLabel "ci-fast" runners.${host}.podmanCanary) ["xyz" "xev"];
-    assert lib.all (host: !(hasLabel "ci-fast" runners.${host}.podmanCanary)) ["nex" "nux"];
+    assert lib.all (host: hasLabel "ci-fast" runners.${host}.podmanCanary) (onHosts ["xyz" "xev"]);
+    assert lib.all (host: !(hasLabel "ci-fast" runners.${host}.podmanCanary)) (onHosts ["nex" "nux"]);
     # Every pool runner keeps job scratch in RAM; only xyz's holds the jobs
     # that need more than the others' scratch (ADR-0108).
     assert lib.all (runner: runner.podmanCanary.scratch.enable) (lib.attrValues runners);
@@ -327,19 +340,19 @@ in {
     assert lib.all (host: runners.${host}.podmanCanary.nixCache.trustedPublicKeys == ["cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="]) (lib.attrNames runners);
     assert lib.all (host: runners.${host}.podmanCanary.nixCache.sizeCap == "30G") (lib.attrNames runners);
     assert runners.xyz.podmanCanary.nixCache.dataPath == "/ext4/ci/forgejo-nix-cache";
-    assert lib.all (host: runners.${host}.podmanCanary.nixCache.dataPath == "/var/lib/forgejo-ci-nix-cache") ["xev" "nex" "nux"];
+    assert lib.all (host: runners.${host}.podmanCanary.nixCache.dataPath == "/var/lib/forgejo-ci-nix-cache") (onHosts ["xev" "nex" "nux"]);
     # The filler runs in the CI slice; its staging counts in each host's
     # CI memory budget (ADR-0108).
     assert lib.all (host: runners.${host}.podmanCanary.nixCache.stageSize == "1G") (lib.attrNames runners);
     # Where the store shares the Podman store's filesystem, its floor stays
     # clear of the store reset's trigger (ADR-0105).
-    assert lib.all (host: 100 - runners.${host}.podmanCanary.nixCache.minFreePercent < runners.${host}.podmanStoreReset.triggerUsedPercent) ["xyz" "nex" "nux"];
+    assert lib.all (host: 100 - runners.${host}.podmanCanary.nixCache.minFreePercent < runners.${host}.podmanStoreReset.triggerUsedPercent) (onHosts ["xyz" "nex" "nux"]);
     assert lib.all (host: runners.${host}.podmanCanary.nixCache.jobVolumes == ["/run/forgejo-nix-cache/nix/store" "/run/forgejo-nix-cache/job"]) (lib.attrNames runners);
     assert lib.all (host: let unit = runnerHosts.${host}.config.systemd.services.forgejo-nix-cache-fill; in unit.serviceConfig.User == "forgejo-nix-cache" && unit.serviceConfig.CapabilityBoundingSet == "" && lib.elem "-/run/secrets" unit.serviceConfig.InaccessiblePaths && lib.elem "-/etc/nix" unit.serviceConfig.InaccessiblePaths) (lib.attrNames runners);
     # Volumes in RAM without scratch would stay on disk unnoticed, so the
     # configuration refuses them (ADR-0108).
     assert let
-      noScratch = runnerHosts.xev.extendModules {
+      noScratch = runnerHosts.nex.extendModules {
         modules = [{services.forgejo-actions-runner.podmanCanary.scratch.enable = lib.mkForce false;}];
       };
     in
@@ -397,11 +410,16 @@ in {
     shared = runner.resourcePolicy.sharedBudget;
     services = xyz.systemd.services;
     percent = value: lib.toInt (lib.removeSuffix "%" value);
-    serverConfigs = [
-      self.nixosConfigurations.xev.config
-      self.nixosConfigurations.nux.config
-      self.nixosConfigurations.nex.config
-    ];
+    allServerHosts = {
+      inherit
+        (self.nixosConfigurations)
+        xev
+        nux
+        nex
+        ;
+    };
+    # The server assertions cover the hosts whose runners are on.
+    serverConfigs = map (host: host.config) (lib.filter runnerEnabled (lib.attrValues allServerHosts));
     serverRunners = map (host: host.services.forgejo-actions-runner) serverConfigs;
     mockGetconf = pkgs.writeShellScript "mock-getconf" ''
       test "''${1:-}" = _NPROCESSORS_ONLN || exit 1
@@ -418,8 +436,26 @@ in {
       printf '%s\n' "''${MOCK_CGROUP:-}"
     '';
     cgroupParent = lib.getExe runner.podmanCanary.cgroupParentCommand;
-    serverPolicy = (lib.head serverConfigs).systemd.services.forgejo-runner-resource-policy.serviceConfig.ExecStart;
+    # The policy script under test comes from the first server whose runners
+    # are on; the expected ceilings follow its percentage per processor.
+    serverPolicyHost = lib.head serverConfigs;
+    serverPolicy = serverPolicyHost.systemd.services.forgejo-runner-resource-policy.serviceConfig.ExecStart;
+    serverQuotaPercent = serverPolicyHost.services.forgejo-actions-runner.resourcePolicy.cpuQuotaPercent;
+    # Each server's CPU ceiling per processor, pinned here so that the derived
+    # ceilings above cannot hide a changed percentage.
+    expectedServerQuotaPercent = {
+      xev = 50;
+      nux = 75;
+      nex = 75;
+    };
+    serverQuotasPinned =
+      lib.all
+      (name: allServerHosts.${name}.config.services.forgejo-actions-runner.resourcePolicy.cpuQuotaPercent == expectedServerQuotaPercent.${name})
+      (lib.attrNames (lib.filterAttrs (_: runnerEnabled) allServerHosts));
   in
+    assert runnersOffAsAllowed allServerHosts;
+    assert serverConfigs != [];
+    assert serverQuotasPinned;
     assert runner.resourcePolicy.enable;
     assert runner.isolatedDocker.enable;
     assert !(builtins.elem "--cgroup-parent=forgejobuilds.slice" runner.containerOptions);
@@ -505,8 +541,8 @@ in {
         && lib.elem "forgejo-runner-podman.service" service.after)
       podmanRunners) ([xyz] ++ serverConfigs);
       pkgs.runCommand "forgejo-runner-resource-policy-contract" {} ''
-        for fixture in "4 200" "5 250" "32 1600"; do
-          set -- $fixture
+        for processors in 4 5 32; do
+          set -- "$processors" "$((processors * ${toString serverQuotaPercent}))"
           output="$TMPDIR/systemctl-$1"
           MOCK_PROCESSORS="$1" \
             FORGEJO_RUNNER_GETCONF=${mockGetconf} \
