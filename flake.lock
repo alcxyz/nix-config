@@ -1332,11 +1332,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794558632,
-        "narHash": "sha256-WaWhRisg1jQmS4POVLFNoRU+eq8vMEwnhugBVn/eep8=",
+        "lastModified": 1796385483,
+        "narHash": "sha256-qzfdOLMgZt+1w55zlnNqohZIXcbcTID+F43VRaH+Gv0=",
         "ref": "main",
-        "rev": "b7e2d5c879df524143e43dbe7bca88c339a177fd",
-        "revCount": 100,
+        "rev": "a584aaef67a39371f997fb1d113033f17586dff5",
+        "revCount": 105,
         "type": "git",
         "url": "ssh://git@git-ssh.alc.xyz/alcxyz/paperless-tools.git"
       },
