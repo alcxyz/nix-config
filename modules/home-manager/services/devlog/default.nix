@@ -6,7 +6,9 @@
   ...
 }: let
   cfg = config.services.devlog;
-  forgejoArgs = lib.optionalString (cfg.forgejo.url != null) " -forgejo-url ${cfg.forgejo.url} -forgejo-user ${cfg.forgejo.user}";
+  forgejoUsers = lib.concatStringsSep "," ([cfg.forgejo.user] ++ cfg.forgejo.extraUsers);
+  forgejoArgs = lib.optionalString (cfg.forgejo.url != null) " -forgejo-url ${cfg.forgejo.url} -forgejo-user ${forgejoUsers}";
+  githubArgs = lib.optionalString (cfg.github.app != null) " -github-app ${cfg.github.app}";
   # Creates the dedicated clone on first run; an existing clone is left to devlog's own sync.
   # Both units run this, so the lock makes a concurrent start wait for the first clone.
   ensureClone = pkgs.writeShellScript "devlog-ensure-clone" ''
@@ -101,12 +103,26 @@ in {
         description = "Forgejo user whose own activity is read.";
       };
 
+      extraUsers = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [];
+        example = ["agent-account"];
+        description = "Further Forgejo accounts acting for the user, such as agent accounts, whose activity also counts as the user's. The token must be able to read their activity feeds.";
+      };
+
       tokenFile = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = config.home.sessionVariables.FORGEJO_API_TOKEN_FILE or null;
         defaultText = lib.literalExpression "config.home.sessionVariables.FORGEJO_API_TOKEN_FILE or null";
         description = "File holding a Forgejo API token that can read the user's activity feed and repositories.";
       };
+    };
+
+    github.app = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      example = "agent-app";
+      description = "GitHub App acting for the user, such as an agent identity, whose pull requests and issues count as the user's. Null counts only the user's own.";
     };
 
     catchUpDays = lib.mkOption {
@@ -145,7 +161,7 @@ in {
         Service = {
           Type = "oneshot";
           ExecStartPre = execStartPre;
-          ExecStart = "${pkgs.devlog}/bin/devlog catch-up -repo ${cfg.repoPath} -days ${toString cfg.catchUpDays}${forgejoArgs}";
+          ExecStart = "${pkgs.devlog}/bin/devlog catch-up -repo ${cfg.repoPath} -days ${toString cfg.catchUpDays}${forgejoArgs}${githubArgs}";
           StandardOutput = "journal";
           StandardError = "journal";
           Environment =

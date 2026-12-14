@@ -412,6 +412,9 @@ in {
   services.devlog.enable = true;
   services.devlog.weekly.enable = true;
   services.devlog.forgejo.url = "https://git.alc.xyz";
+  # Agents push and open PRs and issues as these accounts.
+  services.devlog.forgejo.extraUsers = ["hugin"];
+  services.devlog.github.app = "alcxyz-hugin";
   services.devlog.repoUrl = "git@git-ssh.alc.xyz:alcxyz/devlog.git";
   services.devstats.enable = true;
 
