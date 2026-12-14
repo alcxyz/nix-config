@@ -170,8 +170,8 @@ first_bridge_stop=$(line_number 'bridge-stop ' 1)
 second_daemon_start=$(line_number 'daemon-start ' 2)
 second_daemon_ready=$(line_number 'daemon-ready ' 2)
 second_bridge_start=$(line_number 'bridge-start ' 2)
-((first_bridge_stop < second_daemon_start && \
-second_daemon_start < second_daemon_ready && \
+((first_bridge_stop < second_daemon_start &&
+second_daemon_start < second_daemon_ready &&
 second_daemon_ready < second_bridge_start)) ||
   fail 'daemon restart did not replace the bridge in the required order'
 
