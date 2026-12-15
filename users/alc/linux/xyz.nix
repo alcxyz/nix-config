@@ -415,6 +415,8 @@ in {
   # Agents push and open PRs and issues as these accounts.
   services.devlog.forgejo.extraUsers = ["hugin"];
   services.devlog.github.app = "alcxyz-hugin";
+  # Drafts on Claude while interactive work uses Codex (pandora#139).
+  services.devlog.preferProvider = "anthropic";
   services.devlog.repoUrl = "git@git-ssh.alc.xyz:alcxyz/devlog.git";
   services.devstats.enable = true;
 

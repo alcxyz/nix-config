@@ -48,6 +48,8 @@
     if cfg.sshKeyFile != null
     then ["GIT_SSH_COMMAND=${devlogSsh}"]
     else ["SSH_AUTH_SOCK=%t/ssh-agent"];
+  # Read by devlog itself, so interactive runs can set it the same way.
+  providerEnvironment = lib.optional (cfg.preferProvider != null) "DEVLOG_PREFER_PROVIDER=${cfg.preferProvider}";
   sshUnit = lib.optionalAttrs (cfg.sshKeyFile != null) {
     After = ["sops-nix.service"];
     Wants = ["sops-nix.service"];
@@ -81,6 +83,13 @@ in {
       default = null;
       example = "/home/alc/.ssh/devlog_ed25519";
       description = "Private SSH key, such as a write deploy key limited to the entries repository, used to clone and push repoPath. Null uses the operator's SSH agent.";
+    };
+
+    preferProvider = lib.mkOption {
+      type = lib.types.nullOr (lib.types.enum ["anthropic" "openai"]);
+      default = null;
+      example = "anthropic";
+      description = "Provider devlog tries first when the shared LLM config's `standard` role has it only as the backup; the primary then becomes the backup. Null keeps the role's order.";
     };
 
     notifyOnFailure = lib.mkOption {
@@ -170,6 +179,7 @@ in {
               "HOME=${config.home.homeDirectory}"
             ]
             ++ sshEnvironment
+            ++ providerEnvironment
             ++ lib.optional (cfg.forgejo.url != null) "FORGEJO_API_TOKEN_FILE=${cfg.forgejo.tokenFile}";
         };
       };
@@ -215,7 +225,8 @@ in {
               "PATH=${lib.makeBinPath [pkgs.git pkgs.claude-code pkgs.codex-cli pkgs.forge-mirror pkgs.coreutils pkgs.openssh]}"
               "HOME=${config.home.homeDirectory}"
             ]
-            ++ sshEnvironment;
+            ++ sshEnvironment
+            ++ providerEnvironment;
         };
       };
 
