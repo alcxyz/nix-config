@@ -3,11 +3,11 @@
     "aiusage": {
       "flake": false,
       "locked": {
-        "lastModified": 1793637426,
-        "narHash": "sha256-4DEceCvLgYalWwmwf69KVWFwUIFR6LVIFG3pauQ2NfU=",
+        "lastModified": 1797281870,
+        "narHash": "sha256-GvLBiiRUk/NHPPMZ8yE1sTRxl1+Yfz8iWg4xIB5nVGE=",
         "owner": "alcxyz",
         "repo": "DankAIUsage",
-        "rev": "3c11686bfc9261001ab881b53ec073ca0ead179e",
+        "rev": "2714886ac3048231efc7b3fd3026b261b049efe5",
         "type": "github"
       },
       "original": {
