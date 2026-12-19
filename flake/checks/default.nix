@@ -761,7 +761,7 @@ in {
       agent="$(jq -r '.triage.agentCommand[0]' ${config})"
       prompt='A nixfleet deploy run needs triage. Read /home/u/.local/state/nix-deploy/runs/20261107T101010.1Z-42/context.md first.'
       mkdir agentbin t3bin
-      printf '#!/bin/sh\ncase "$3" in model) echo opus ;; effort) echo high ;; esac\n' >agentbin/agent-role
+      printf '#!/bin/sh\ncase "$3" in model) echo opus ;; effort) echo "''${TEST_EFFORT-high}" ;; esac\n' >agentbin/agent-role
       printf '#!/bin/sh\nprintf "%%s\\n" "$@" >"$PWD/claude-args"\n' >agentbin/claude
       printf '#!/bin/sh\ncase "$2" in\n  list) exit "''${T3_LIST_STATUS:-0}" ;;\n  start) cat >"$PWD/t3-prompt"; printf "%%s\\n" "$@" >"$PWD/t3-args"; echo thread-1 ;;\nesac\n' >t3bin/t3
       chmod +x agentbin/* t3bin/t3
@@ -771,8 +771,13 @@ in {
       grep -Fxq 'nixfleet triage: 20261107T101010.1Z-42' t3-args
       grep -Fxq claudeAgent t3-args
       grep -Fxq opus t3-args
+      grep -Fxq -- '--option' t3-args
+      grep -Fxq 'effort=high' t3-args
       test "$(tail -n 2 t3-args | tr '\n' ' ')" = '. - '
       test "$(cat t3-prompt)" = "$prompt"
+      rm t3-args
+      TEST_EFFORT= PATH=$PWD/agentbin:$PWD/t3bin:$PATH "$agent" "$prompt" >out.txt
+      if grep -Fxq -- '--option' t3-args; then exit 1; fi
       rm t3-args
       # A run handed over from another host is titled with its source.
       handoff='A nixfleet deploy run needs triage. Read /home/u/.local/state/nix-deploy/handoffs/mac/20261107T101010.1Z-42/context.md first. The run was recorded on mac.'

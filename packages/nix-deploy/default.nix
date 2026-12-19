@@ -112,8 +112,7 @@
   # Otherwise, or with NIXFLEET_TRIAGE_TERMINAL=1, Claude runs in this
   # terminal. The deep agent role is resolved at run time, so no model is
   # pinned here. agent-role, claude and t3 come from the user's PATH, where the
-  # agent stack installs them. `t3 thread start` takes no effort setting, so a
-  # T3 session uses the provider's default effort for the role's model.
+  # agent stack installs them. Both routes use the same optional role effort.
   triageAgent = writeShellScript "nixfleet-triage-agent" ''
     if ! command -v agent-role >/dev/null 2>&1; then
       echo "nixfleet-triage-agent: agent-role is not on PATH; install the agent stack to launch the triage agent" >&2
@@ -123,6 +122,9 @@
       echo "nixfleet-triage-agent: agent-role could not resolve the deep role's model" >&2
       exit 1
     }
+
+    # Effort is optional for a role; without one, Claude keeps its default.
+    effort="$(agent-role deep claude effort 2>/dev/null)" || effort=""
 
     if [ "''${NIXFLEET_TRIAGE_TERMINAL:-}" != 1 ] && [ "$#" -gt 0 ] && command -v t3 >/dev/null 2>&1; then
       prompt="''${*: -1}"
@@ -137,7 +139,11 @@
         if [ -n "$run" ]; then
           title="$title: $run"
         fi
-        if thread="$(printf '%s\n' "$prompt" | t3 thread start --title "$title" --provider claudeAgent --model "$model" . -)"; then
+        options=()
+        if [ -n "$effort" ]; then
+          options=(--option "effort=$effort")
+        fi
+        if thread="$(printf '%s\n' "$prompt" | t3 thread start --title "$title" --provider claudeAgent --model "$model" "''${options[@]}" . -)"; then
           echo "nixfleet-triage-agent: triage runs in the T3 Code thread \"$title\" ($thread). Open it in T3 Code, or read it with: t3 thread show $thread"
           exit 0
         fi
@@ -151,8 +157,6 @@
       echo "nixfleet-triage-agent: claude is not on PATH; install the agent stack to launch the triage agent" >&2
       exit 127
     fi
-    # Effort is optional for a role; without one, Claude keeps its default.
-    effort="$(agent-role deep claude effort 2>/dev/null)" || effort=""
     if [ -n "$effort" ]; then
       exec claude --model "$model" --effort "$effort" "$@"
     fi
