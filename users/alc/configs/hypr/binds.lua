@@ -229,6 +229,35 @@ hl.window_rule({
 	match = { class = "^(brave-origin)$" },
 	opacity = "1.0 override 1.0 override 1.0 override",
 })
+-- Nautilus's Space preview (Sushi) sizes its own floating window badly, often
+-- tiny, so tile it and let the layout size it.
+hl.window_rule({ name = "file-preview-tile", match = { class = "^org\\.gnome\\.NautilusPreviewer$" }, tile = true })
+-- Closing a focused preview returns to the Files window it was opened from,
+-- rather than to the next column.
+local previewOpener
+hl.on("window.open_early", function(w)
+	if w.class ~= "org.gnome.NautilusPreviewer" then
+		return
+	end
+	local active = hl.get_active_window()
+	previewOpener = active and active.class == "org.gnome.Nautilus" and active or nil
+end)
+hl.on("window.close", function(w)
+	if w.class ~= "org.gnome.NautilusPreviewer" then
+		return
+	end
+	local opener, active = previewOpener, hl.get_active_window()
+	previewOpener = nil
+	if not opener or not active or active.stable_id ~= w.stable_id then
+		return
+	end
+	-- Hyprland picks its own next window after this event.
+	hl.timer(function()
+		if opener.mapped then
+			hl.dispatch(hl.dsp.focus({ window = opener }))
+		end
+	end, { timeout = 1, type = "oneshot" })
+end)
 
 -- Zen maps extension popouts (such as Bitwarden's) with the same title and
 -- a full-size buffer, and names them only afterwards. Every Zen window
