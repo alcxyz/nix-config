@@ -2058,11 +2058,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793992181,
-        "narHash": "sha256-ZQJDVpUF4jqck02IB3dF/VLBJkBhaBK7ZAD/TST3xGw=",
+        "lastModified": 1797709381,
+        "narHash": "sha256-fnSaPwLfQgLGfuYSX6TzJr/Ey+X0PaCpvbYZW3oLJBQ=",
         "ref": "dev",
-        "rev": "36fb0dfdd7ceeec2df52bc363058f98c29f4ed78",
-        "revCount": 9,
+        "rev": "e9073bc501183865cf028f1778709e75b3012aa3",
+        "revCount": 10,
         "type": "git",
         "url": "ssh://git@git-ssh.alc.xyz/alcxyz/teams-chat.git"
       },
