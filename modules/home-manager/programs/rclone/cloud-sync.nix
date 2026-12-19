@@ -5,7 +5,8 @@
   pkgs,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.cloud-sync;
   # One systemd ExecStart argument: double-quoted, with backslashes, quotes,
   # specifiers (%) and variable references ($) escaped, so folder names with

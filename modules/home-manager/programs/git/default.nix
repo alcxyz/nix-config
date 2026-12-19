@@ -17,7 +17,8 @@
   pkgs,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.programs.git.managed;
 
   # --- default values that make sense for one user -----------------------

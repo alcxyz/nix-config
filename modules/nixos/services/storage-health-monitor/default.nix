@@ -250,15 +250,16 @@ in {
         message = "storage-health-monitor requires pingUrlFile or pingBaseFile";
       }
       {
-        assertion = lib.all (unit: let
-          serviceConfig = config.systemd.services.${lib.removeSuffix ".service" unit.name}.serviceConfig;
-        in
-          (serviceConfig.User or "root")
-          == "root"
-          && !(serviceConfig.DynamicUser or false)
-          && (serviceConfig.Type or "") == "oneshot"
-          && !(serviceConfig.RemainAfterExit or false))
-        recentSuccessUnits;
+        assertion =
+          lib.all (unit: let
+            serviceConfig = config.systemd.services.${lib.removeSuffix ".service" unit.name}.serviceConfig;
+          in
+            (serviceConfig.User or "root")
+            == "root"
+            && !(serviceConfig.DynamicUser or false)
+            && (serviceConfig.Type or "") == "oneshot"
+            && !(serviceConfig.RemainAfterExit or false))
+          recentSuccessUnits;
         message = "storage-health-monitor recent-success units must be root-run oneshot services that become inactive after completion";
       }
     ];

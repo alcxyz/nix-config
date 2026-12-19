@@ -3,7 +3,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.plex.managed;
   nativeDataDir = "${cfg.dataDir}/Library/Application Support";
   nativeDataDirTmpfiles = builtins.replaceStrings [" "] ["\\x20"] nativeDataDir;

@@ -6,7 +6,8 @@
   username,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.nfs.managed;
 
   # Build export lines — one per share per allowed client
@@ -51,13 +52,13 @@ with lib; let
     <service-group>
       <name replace-wildcards="yes">%h NFS</name>
       ${concatMapStringsSep "\n    " (s: ''
-      <service>
-          <name replace-wildcards="yes">%h NFS ${s.path}</name>
-          <type>_nfs._tcp</type>
-          <port>2049</port>
-          <txt-record>path=${s.path}</txt-record>
-        </service>'')
-    cfg.shares}
+        <service>
+            <name replace-wildcards="yes">%h NFS ${s.path}</name>
+            <type>_nfs._tcp</type>
+            <port>2049</port>
+            <txt-record>path=${s.path}</txt-record>
+          </service>'')
+      cfg.shares}
     </service-group>
   '';
 in {

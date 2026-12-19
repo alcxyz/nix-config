@@ -393,11 +393,11 @@ in {
   # reachable via Netbird and the k8s oauth2-proxy routes.
   networking.firewall.interfaces."wt0".allowedTCPPorts = t3codePorts;
   networking.firewall.extraCommands = lib.mkAfter ((lib.concatMapStrings (port:
-      lib.concatMapStrings (source: ''
-        iptables -A nixos-fw -p tcp --dport ${toString port} -s ${source} -j nixos-fw-accept
-      '')
-      t3codeSources)
-    t3codePorts)
+        lib.concatMapStrings (source: ''
+          iptables -A nixos-fw -p tcp --dport ${toString port} -s ${source} -j nixos-fw-accept
+        '')
+        t3codeSources)
+      t3codePorts)
     # The agent dashboard (users/alc/linux/xyz.nix) is reached only through
     # the k8s oauth2-proxy route.
     + lib.concatMapStrings (source: ''

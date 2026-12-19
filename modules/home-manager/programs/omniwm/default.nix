@@ -9,7 +9,8 @@
   configDir,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.programs.omniwm.managed;
 in {
   options.programs.omniwm.managed = {

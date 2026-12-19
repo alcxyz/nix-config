@@ -860,14 +860,14 @@ in {
           plan_limits+=(${lib.escapeShellArg (bandwidthArgument cfg.mirrorBandwidthLimit)})
         done
         ${lib.concatMapStrings (source:
-          lib.concatMapStrings (bucket: ''
-            plan_sources+=(${source.name})
-            plan_endpoints+=(${lib.escapeShellArg source.endpoint})
-            plan_buckets+=(${lib.escapeShellArg bucket})
-            plan_limits+=(${lib.escapeShellArg (bandwidthArgument source.bandwidthLimit)})
-          '')
-          source.buckets)
-        extraSources}
+            lib.concatMapStrings (bucket: ''
+              plan_sources+=(${source.name})
+              plan_endpoints+=(${lib.escapeShellArg source.endpoint})
+              plan_buckets+=(${lib.escapeShellArg bucket})
+              plan_limits+=(${lib.escapeShellArg (bandwidthArgument source.bandwidthLimit)})
+            '')
+            source.buckets)
+          extraSources}
         # On the combined plan: an empty default source is fine while another
         # source supplies buckets, but a pass with nothing to mirror is refused.
         if [ "''${#plan_buckets[@]}" -eq 0 ]; then

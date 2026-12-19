@@ -12,7 +12,8 @@
   configDir,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.programs.karabiner.managed;
 in {
   options.programs.karabiner.managed = {

@@ -7,7 +7,8 @@
   inventory ? null,
   ...
 }:
-with lib; let
+with lib;
+let
   # Define options specifically for K3s
   cfg = config.k3s; # Using a top-level 'k3s' option for clarity
   k3sPackage =

@@ -5,7 +5,8 @@
   pkgs,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.k8s-api-vip;
   # K3s generates the non-admin kube-proxy identity in its local agent state.
   # Prefer anonymous readiness, and use only that existing identity on denial.

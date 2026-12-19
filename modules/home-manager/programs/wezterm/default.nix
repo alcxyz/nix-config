@@ -6,7 +6,8 @@
   inputs,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.programs.wezterm; # Use the built-in module's enable option
   colorscheme = inputs.nix-colors.colorschemes.${config.colorscheme.name};
   colors = colorscheme.palette;

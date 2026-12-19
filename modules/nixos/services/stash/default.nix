@@ -7,7 +7,8 @@
   username,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.stash.managed;
   system = pkgs.stdenv.hostPlatform.system;
   stateDirs = [

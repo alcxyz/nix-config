@@ -6,7 +6,8 @@
   inputs,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.paperflow;
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
   paperflowPkg = inputs.paperflow.packages.${pkgs.stdenv.hostPlatform.system}.default;

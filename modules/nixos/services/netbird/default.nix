@@ -11,7 +11,8 @@
   username,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.netbird.managed;
   setupKeyFile =
     if cfg.setupKeyFile != null

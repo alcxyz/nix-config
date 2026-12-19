@@ -5,7 +5,8 @@
   username,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.calibre-web.managed;
   calibreConfigDir = "/var/lib/calibre/config";
   calibreWebPort = 8083;

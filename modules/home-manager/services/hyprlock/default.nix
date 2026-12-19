@@ -6,7 +6,8 @@
   username,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.hyprlock;
   colorscheme = inputs.nix-colors.colorschemes.${config.colorscheme.name};
   colors = colorscheme.palette;

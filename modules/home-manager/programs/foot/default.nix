@@ -6,7 +6,8 @@
   inputs,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.programs.foot;
   colorscheme = inputs.nix-colors.colorschemes.${config.colorscheme.name};
   colors = colorscheme.palette;

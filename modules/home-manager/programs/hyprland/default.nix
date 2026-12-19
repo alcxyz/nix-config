@@ -9,7 +9,8 @@
   configDir,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.programs.hyprland.managed;
   # Live editing is convenient on development-only profiles, but a compositor
   # must also be able to consume an immutable snapshot. Otherwise unrelated

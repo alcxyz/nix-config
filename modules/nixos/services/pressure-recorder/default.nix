@@ -395,68 +395,70 @@ in {
     })
 
     (lib.mkIf (cfg.receiver.enable && netconsoleSources != {}) {
-      systemd.sockets = lib.mapAttrs' (name: source:
-        lib.nameValuePair "netconsole-${name}" {
-          description = "Receive the kernel console of ${name}";
-          wantedBy = ["sockets.target"];
-          listenDatagrams = ["${cfg.receiver.listenAddress}:${toString source.port}"];
-          socketConfig = {
-            # Bind before the address is configured at boot.
-            FreeBind = true;
-            IPAddressAllow = source.address;
-            IPAddressDeny = "any";
-          };
-        })
-      netconsoleSources;
+      systemd.sockets =
+        lib.mapAttrs' (name: source:
+          lib.nameValuePair "netconsole-${name}" {
+            description = "Receive the kernel console of ${name}";
+            wantedBy = ["sockets.target"];
+            listenDatagrams = ["${cfg.receiver.listenAddress}:${toString source.port}"];
+            socketConfig = {
+              # Bind before the address is configured at boot.
+              FreeBind = true;
+              IPAddressAllow = source.address;
+              IPAddressDeny = "any";
+            };
+          })
+        netconsoleSources;
 
       # Every datagram is one or more console lines; cat copies them from
       # the socket on stdin to the journal stream on stdout, which splits
       # them into entries at newlines.
-      systemd.services = lib.mapAttrs' (name: _:
-        lib.nameValuePair "netconsole-${name}" {
-          description = "Write the kernel console of ${name} to the journal";
-          serviceConfig = {
-            ExecStart = "${pkgs.coreutils}/bin/cat";
-            StandardInput = "socket";
-            StandardOutput = "journal";
-            SyslogIdentifier = "netconsole-${name}";
-            # Log every line at the default priority: a `<N>` prefix from
-            # anything behind the source IP must not log at emerg or reach
-            # journald's wall forwarding.
-            SyslogLevelPrefix = false;
-            # A panic sends its whole report at once.
-            LogRateLimitIntervalSec = 0;
-            Restart = "always";
-            RestartSec = "5s";
+      systemd.services =
+        lib.mapAttrs' (name: _:
+          lib.nameValuePair "netconsole-${name}" {
+            description = "Write the kernel console of ${name} to the journal";
+            serviceConfig = {
+              ExecStart = "${pkgs.coreutils}/bin/cat";
+              StandardInput = "socket";
+              StandardOutput = "journal";
+              SyslogIdentifier = "netconsole-${name}";
+              # Log every line at the default priority: a `<N>` prefix from
+              # anything behind the source IP must not log at emerg or reach
+              # journald's wall forwarding.
+              SyslogLevelPrefix = false;
+              # A panic sends its whole report at once.
+              LogRateLimitIntervalSec = 0;
+              Restart = "always";
+              RestartSec = "5s";
 
-            DynamicUser = true;
-            CapabilityBoundingSet = "";
-            NoNewPrivileges = true;
-            PrivateDevices = true;
-            PrivateNetwork = true;
-            PrivateTmp = true;
-            ProtectSystem = "strict";
-            ProtectHome = true;
-            ProtectClock = true;
-            ProtectControlGroups = true;
-            ProtectHostname = true;
-            ProtectKernelLogs = true;
-            ProtectKernelModules = true;
-            ProtectKernelTunables = true;
-            ProtectProc = "invisible";
-            RestrictAddressFamilies = "AF_UNIX";
-            RestrictNamespaces = true;
-            RestrictRealtime = true;
-            RestrictSUIDSGID = true;
-            LockPersonality = true;
-            MemoryDenyWriteExecute = true;
-            MemoryMax = "32M";
-            SystemCallArchitectures = "native";
-            SystemCallFilter = ["@system-service" "~@privileged @resources"];
-            UMask = "0077";
-          };
-        })
-      netconsoleSources;
+              DynamicUser = true;
+              CapabilityBoundingSet = "";
+              NoNewPrivileges = true;
+              PrivateDevices = true;
+              PrivateNetwork = true;
+              PrivateTmp = true;
+              ProtectSystem = "strict";
+              ProtectHome = true;
+              ProtectClock = true;
+              ProtectControlGroups = true;
+              ProtectHostname = true;
+              ProtectKernelLogs = true;
+              ProtectKernelModules = true;
+              ProtectKernelTunables = true;
+              ProtectProc = "invisible";
+              RestrictAddressFamilies = "AF_UNIX";
+              RestrictNamespaces = true;
+              RestrictRealtime = true;
+              RestrictSUIDSGID = true;
+              LockPersonality = true;
+              MemoryDenyWriteExecute = true;
+              MemoryMax = "32M";
+              SystemCallArchitectures = "native";
+              SystemCallFilter = ["@system-service" "~@privileged @resources"];
+              UMask = "0077";
+            };
+          })
+        netconsoleSources;
 
       networking.firewall.extraCommands = lib.mkIf (!config.networking.nftables.enable) (
         lib.concatStrings (lib.mapAttrsToList (_: source: ''

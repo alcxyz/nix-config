@@ -6,7 +6,8 @@
   pkgs,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.hardware.amd;
 in {
   options.hardware.amd.enable = mkEnableOption "AMD iGPU Support";

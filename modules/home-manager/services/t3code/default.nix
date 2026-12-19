@@ -9,7 +9,8 @@
   pkgs,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.services.t3code;
   managedVersion = getVersion cfg.package;
   # Only the upstream nightly is managed. The channel state file and profile
@@ -759,35 +760,35 @@ in {
 
     systemd.user.services = mkMerge [
       (listToAttrs (map (instance:
-        nameValuePair instance.unit {
-          Unit = {
-            Description = instance.description;
-            After = ["network-online.target"];
-            Wants = ["network-online.target"];
-            # Home Manager's service switch must never restart T3 implicitly. The
-            # activation guard records an approved executable change and the
-            # post-reload activation step applies that restart explicitly.
-            X-RestartIfChanged = !cfg.restartGuard.enable;
-          };
-          Service = {
-            Type = "simple";
-            # A missing preview browser must never keep T3 from starting.
-            ExecStartPre = "-${linkPreviewBrowser}/bin/t3code-link-preview-browser ${previewBrowserBundle} ${instance.baseDir}";
-            ExecStart = "${sessionEnvLink} ${t3Executable} serve --host ${cfg.host} --port ${toString instance.port} --base-dir ${instance.baseDir}";
-            Environment = "SHELL=${pkgs.bash}/bin/bash";
-            # A clean provider/server exit is still unexpected for a persistent
-            # headless environment. Systemd stop operations suppress restarts.
-            Restart = "always";
-            RestartSec = "10s";
-            # t3 serve exits 130 when systemd stops it with SIGTERM; a normal
-            # stop or restart must not leave the unit failed.
-            SuccessExitStatus = "130";
-            StandardOutput = "journal";
-            StandardError = "journal";
-          };
-          Install.WantedBy = ["default.target"];
-        })
-      instances))
+          nameValuePair instance.unit {
+            Unit = {
+              Description = instance.description;
+              After = ["network-online.target"];
+              Wants = ["network-online.target"];
+              # Home Manager's service switch must never restart T3 implicitly. The
+              # activation guard records an approved executable change and the
+              # post-reload activation step applies that restart explicitly.
+              X-RestartIfChanged = !cfg.restartGuard.enable;
+            };
+            Service = {
+              Type = "simple";
+              # A missing preview browser must never keep T3 from starting.
+              ExecStartPre = "-${linkPreviewBrowser}/bin/t3code-link-preview-browser ${previewBrowserBundle} ${instance.baseDir}";
+              ExecStart = "${sessionEnvLink} ${t3Executable} serve --host ${cfg.host} --port ${toString instance.port} --base-dir ${instance.baseDir}";
+              Environment = "SHELL=${pkgs.bash}/bin/bash";
+              # A clean provider/server exit is still unexpected for a persistent
+              # headless environment. Systemd stop operations suppress restarts.
+              Restart = "always";
+              RestartSec = "10s";
+              # t3 serve exits 130 when systemd stops it with SIGTERM; a normal
+              # stop or restart must not leave the unit failed.
+              SuccessExitStatus = "130";
+              StandardOutput = "journal";
+              StandardError = "journal";
+            };
+            Install.WantedBy = ["default.target"];
+          })
+        instances))
       {
         t3code-auto-update = mkIf cfg.autoUpdate.enable {
           Unit = {

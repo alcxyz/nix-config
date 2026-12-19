@@ -6,7 +6,8 @@
   pkgs,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.hardware.nvidia;
 in {
   options.hardware.nvidia.enable = mkEnableOption "Nvidia Hardware Support";

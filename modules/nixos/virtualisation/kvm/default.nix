@@ -9,7 +9,8 @@
   username,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.virtualisation.kvm.managed;
 in {
   options.virtualisation.kvm.managed = {
