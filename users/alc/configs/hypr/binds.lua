@@ -267,6 +267,10 @@ end)
 -- a regular workspace: emptying a special one closes whichever special
 -- workspace (such as a scratchpad) is open on its monitor.
 hl.window_rule({ name = "zen-staging", match = { class = "^zen$" }, workspace = "name:zenstage silent" })
+-- Zen asks to maximize a popout just after it is shown, undoing its size.
+-- Hyprland fixes this rule when the window opens, before a popout has its
+-- title, so it has to cover every Zen window. Fullscreen is unaffected.
+hl.window_rule({ name = "zen-no-maximize", match = { class = "^zen$" }, suppress_event = "maximize" })
 local zenPending = {}
 local zenOpener
 local function placeZenPopout(w, opener)
