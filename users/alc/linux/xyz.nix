@@ -131,6 +131,8 @@ in {
     inputs.nix-secrets.homeManagerModules.deckReviewReport
     # Refreshes the deck question links page from the cluster (xyz only).
     inputs.nix-secrets.homeManagerModules.deckQuestionReport
+    # Ends a timed admin window when its time is up (xyz only).
+    inputs.nix-secrets.homeManagerModules.workosProductionWindow
     # Nightly development statistics collector and its private settings.
     inputs.devstats.homeManagerModules.default
     inputs.nix-secrets.homeManagerModules.devstats
