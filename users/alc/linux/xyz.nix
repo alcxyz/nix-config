@@ -208,7 +208,14 @@ in {
     # though they are used as mice inside a windowed Moonlight stream.
     remotePointerInactiveTimeout = 8;
     remotePointerHideOnTouch = false;
+    extraLuaFiles = lib.genAttrs ["hyprscratch.lua" "hyprscratch-config.lua"] (
+      name: config.xdg.configFile."hypr/${name}".source
+    );
     extraLuaConfig = ''
+      -- Keep the helper itself cached: it registers its event hooks once.
+      package.loaded["hyprscratch-config"] = nil
+      require("hyprscratch-config")
+
       -- The Teams browser for agents opens on its own named workspace
       -- (programs.teamsChat above).
       hl.bind("SUPER + A", hl.dsp.focus({ workspace = "name:teams" }))
@@ -286,26 +293,22 @@ in {
     enable = true;
     package = pkgs.hyprscratch;
     settings = {
-      daemon_options = "clean";
-
-      dropterm = {
+      daemon = {
+        clean = true;
+        # The daemon refuses to start without a configuration file, and its
+        # default path is not where this immutable session is configured.
+        config = "${config.xdg.configHome}/hypr/hyprscratch-config.lua";
+      };
+      scratchpads.dropterm = {
         title = "dropterm";
         command = "foot -w 2400x1400 --app-id dropterm --title dropterm";
-        rules = "float; center";
-        options = "persist";
+        rules = {
+          float = true;
+          center = true;
+        };
+        options.persist = true;
       };
     };
-  };
-
-  # The upstream service follows a synthetic hyprland-session target which
-  # stays active across UWSM compositor restarts. Bind it to the real WM unit
-  # so it cannot retain a dead Hyprland event socket after a session restart.
-  systemd.user.services.hyprscratch = {
-    Unit = {
-      BindsTo = ["wayland-wm@hyprland.desktop.service"];
-      After = ["wayland-wm@hyprland.desktop.service"];
-    };
-    Install.WantedBy = ["wayland-wm@hyprland.desktop.service"];
   };
 
   services.dms.enable = true;

@@ -59,10 +59,14 @@
       pkgs.coreutils
       pkgs.hyprland
       pkgs.jq
+      pkgs.gnugrep
       pkgs.netcat-openbsd
-      pkgs.systemd
     ];
-    text = builtins.readFile ./desktop-scripts/dropterm-toggle.sh;
+    text =
+      ''
+        HYPRSCRATCH_CONFIG=${lib.escapeShellArg config.programs.hyprscratch.settings.daemon.config}
+      ''
+      + builtins.readFile ./desktop-scripts/dropterm-toggle.sh;
   };
 in {
   inherit mailWorkspaceScript mailWorkspace closeActiveWindowScript closeActiveWindow xwaylandPrimaryOutput gameWindowGeometryGuard droptermToggle;

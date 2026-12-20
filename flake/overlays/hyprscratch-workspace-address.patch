@@ -1,0 +1,86 @@
+diff --git a/src/event.rs b/src/event.rs
+index f3d6539..0354206 100644
+--- a/src/event.rs
++++ b/src/event.rs
+@@ -19,5 +19,5 @@ type ConfigMutex = Arc<RwLock<Config>>;
+ 
+ fn moved_to_active(active: &Workspace, workspace_name: &str) -> bool {
+-    workspace_name == active.name
++    workspace_name == active.selector()
+ }
+ 
+diff --git a/src/ipc/data.rs b/src/ipc/data.rs
+index 191b197..bd7e951 100644
+--- a/src/ipc/data.rs
++++ b/src/ipc/data.rs
+@@ -36,8 +36,20 @@ pub struct Workspace {
+     #[serde(default)]
+     pub id: WorkspaceId,
++    #[serde(default)]
++    address: String,
+     pub name: String,
+ }
+ 
+ impl Workspace {
++    /// Selector that identifies the workspace. Since Hyprland 0.57 this is the
++    /// address, which differs from the name when a `default_name` is set.
++    pub fn selector(&self) -> &str {
++        if self.address.is_empty() {
++            &self.name
++        } else {
++            &self.address
++        }
++    }
++
+     pub fn get_active() -> Result<Workspace> {
+         query("activeworkspace")
+diff --git a/src/scratchpad.rs b/src/scratchpad.rs
+index e93a531..306bd48 100644
+--- a/src/scratchpad.rs
++++ b/src/scratchpad.rs
+@@ -18,6 +18,6 @@ impl HyprlandState {
+         let mut monitors = HashMap::new();
+         Monitors::get()?.into_iter().for_each(|x| {
+-            monitors.insert(x.name.clone(), x.active_workspace.name.clone());
+-            monitors.insert(x.id.to_string(), x.active_workspace.name.clone());
++            monitors.insert(x.name.clone(), x.active_workspace.selector().into());
++            monitors.insert(x.id.to_string(), x.active_workspace.selector().into());
+         });
+ 
+@@ -195,5 +195,5 @@ impl Scratchpad {
+         move_to_special(first_title, &state.special_workspace);
+ 
+-        if !self.options.hide && first_title.workspace.name == state.active_workspace.name {
++        if !self.options.hide && first_title.workspace.selector() == state.active_workspace.selector() {
+             state.toggle_special()?;
+         }
+@@ -241,10 +241,10 @@ impl Scratchpad {
+         let monitor = match &self.options.monitor {
+             Some(m) => m,
+-            None => return state.active_workspace.name.clone(),
++            None => return state.active_workspace.selector().into(),
+         };
+ 
+         state.monitors.get(monitor).cloned().unwrap_or_else(|| {
+             log(format!("Monitor {monitor} not found"), Warn);
+-            state.active_workspace.name.clone()
++            state.active_workspace.selector().into()
+         })
+     }
+@@ -310,5 +310,5 @@ impl Scratchpad {
+         if let Some(ac) = &state.active_client {
+             if !self.matches_client(ac)
+-                && ac.workspace.name == state.active_workspace.name
++                && ac.workspace.selector() == state.active_workspace.selector()
+                 && ac.floating
+             {
+@@ -323,7 +323,7 @@ impl Scratchpad {
+                 .monitors
+                 .values()
+-                .any(|name| *name == client.workspace.name)
++                .any(|name| name == client.workspace.selector())
+         } else {
+-            state.active_workspace.name == client.workspace.name
++            state.active_workspace.selector() == client.workspace.selector()
+         }
+     }

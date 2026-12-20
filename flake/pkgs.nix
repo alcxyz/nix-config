@@ -18,7 +18,6 @@ in
               "gh-app"
               "git-identity-guard"
               "ndrop"
-              "hyprscratch"
               "zfs-auto-unlock"
               "openzfs_7_3"
               "ghostty"
@@ -50,6 +49,7 @@ in
             groveDev = inputs.grove-dev.packages.${system} or {};
             canopyDev = inputs.canopy-dev.packages.${system} or {};
             stashdb-pop = inputs.stashdb-pop.packages.${system} or {};
+            hyprscratch = inputs.hyprscratch.packages.${system} or {};
             hedgedoc = inputs.hedgedoc.packages.${system} or {};
             t3rry = inputs.t3rry.packages.${system} or {};
             t3rryDev = inputs.t3rry-dev.packages.${system} or {};
@@ -110,6 +110,15 @@ in
             }
             // lib.optionalAttrs (stashdb-pop ? default) {
               stashdb-pop = stashdb-pop.default;
+            }
+            # The Home Manager module comes from the same input, so a flake
+            # update moves both together. Hyprland 0.57 identifies workspaces
+            # by address; upstream compares names, which breaks workspaces with
+            # a default_name. A failing patch means upstream changed this code.
+            // lib.optionalAttrs (hyprscratch ? default) {
+              hyprscratch = hyprscratch.default.overrideAttrs (old: {
+                patches = (old.patches or []) ++ [./overlays/hyprscratch-workspace-address.patch];
+              });
             }
             // lib.optionalAttrs (t3rry ? default) {
               t3rry = t3rry.default;

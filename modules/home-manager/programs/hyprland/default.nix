@@ -114,7 +114,7 @@ let
       },
     })
   '';
-  immutableLuaFiles = pkgs.linkFarm "hyprland-lua-files" [
+  sharedLuaFiles = [
     {
       name = "hyprland.lua";
       path = "${configSourceDir}/users/${username}/configs/hypr/hyprland.lua";
@@ -156,6 +156,9 @@ let
       path = "${configSourceDir}/users/${username}/configs/dms/windowrules.lua";
     }
   ];
+  immutableLuaFiles = pkgs.linkFarm "hyprland-lua-files" (
+    sharedLuaFiles ++ mapAttrsToList (name: path: {inherit name path;}) cfg.extraLuaFiles
+  );
   # Hyprland compiles only its entry file before clearing the running
   # configuration, and the session entry below hides even that check. Reject
   # syntax errors in every file before a deploy can reload them.
@@ -437,6 +440,15 @@ in {
       type = types.lines;
       default = "";
       description = "Host-specific Hyprland Lua configuration loaded after shared config.";
+    };
+
+    extraLuaFiles = mkOption {
+      type = types.attrsOf types.path;
+      default = {};
+      description = ''
+        Extra Lua modules, by file name, for the immutable configuration tree.
+        Profiles with liveConfigEditing read them from ~/.config/hypr instead.
+      '';
     };
   };
 

@@ -14,6 +14,14 @@
   in [
     {
       assertion =
+        lib.all (name: config.programs.hyprland.managed.extraLuaFiles ? ${name}) ["hyprscratch.lua" "hyprscratch-config.lua"]
+        && config.programs.hyprscratch.settings.scratchpads ? dropterm
+        && lib.hasInfix ''require("hyprscratch-config")'' hostLuaConfig
+        && lib.hasInfix ''hl.bind("ALT + SPACE", hl.dsp.exec_cmd("dropterm-toggle"))'' luaBinds;
+      message = "Alt+Space must reach a dropterm scratchpad whose hyprscratch Lua modules are part of the immutable session.";
+    }
+    {
+      assertion =
         lib.hasInfix ''hl.bind("SUPER + SHIFT + ESCAPE", hl.dsp.window.move({ workspace = "special:special" }))'' luaBinds
         && !lib.hasInfix ''hl.bind("SUPER + SHIFT + escape", hl.dsp.exit())'' luaBinds;
       message = "Super+Shift+Escape must follow a window to the special workspace and must never exit the session.";

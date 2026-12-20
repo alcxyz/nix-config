@@ -15,7 +15,6 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("wl-paste --watch cliphist store &")
 	hl.exec_cmd("dms run")
 	hl.exec_cmd("~/.config/hypr/scripts/dms_resume_watcher.sh")
-	hl.exec_cmd("systemctl --user start --no-block hyprscratch.service")
 end)
 
 hl.config({

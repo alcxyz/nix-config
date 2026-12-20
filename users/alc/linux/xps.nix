@@ -25,8 +25,6 @@ in {
 
     # Skills that describe secrets come from nix-secrets, beside pandora's.
     inputs.nix-secrets.homeManagerModules.agentSkills
-
-    inputs.hyprscratch.homeModules.default
   ];
 
   home.packages = pkgsets.home.${hostRole.homePackageSet};
@@ -51,21 +49,6 @@ in {
     manageLegacyConfig = false;
   };
   programs.niri.managed.enable = true;
-
-  programs.hyprscratch = {
-    enable = true;
-    package = pkgs.hyprscratch;
-    settings = {
-      daemon_options = "clean";
-
-      dropterm = {
-        title = "dropterm";
-        command = "foot -w 2400x1400 --app-id dropterm --title dropterm";
-        rules = "float; center";
-        options = "persist";
-      };
-    };
-  };
 
   services.dms = {
     enable = true;
