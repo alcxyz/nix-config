@@ -85,8 +85,6 @@ in {
       url = config.home.sessionVariables.BOKFOR_DESK_URL or (throw "portal-receipts needs BOKFOR_DESK_URL from the private operator module.");
       tokenFile = config.home.sessionVariables.BOKFOR_DESK_TOKEN_FILE or (throw "portal-receipts needs BOKFOR_DESK_TOKEN_FILE from the private operator module.");
     };
-    # The notify command comes from the Home Manager profile.
-    path = ["${config.home.profileDirectory}/bin"];
   };
 
   # Forwards watched Teams messages to T3 threads with no model in the path. The
