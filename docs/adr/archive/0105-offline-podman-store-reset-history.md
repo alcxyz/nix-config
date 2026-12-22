@@ -232,3 +232,13 @@ drained a running Podman pool job instead of skipping the reset for it.
 >   runner with a job it can see: on xyz the stop would cancel it after two
 >   minutes. A job still pulling its image more than 15 minutes after it
 >   started shows neither sign and remains a gap.
+
+## Text replaced on 2026-12-22 (a task container whose runner is gone)
+
+The sentence as it stood before it was corrected
+([#1075](https://git.alc.xyz/alcxyz/nix-config/issues/1075)). It holds only
+while no pool runner is running; with one running, the reset pauses the pool
+and waits before it skips.
+
+> A Podman task container that no running pool
+>   runner can drain still skips the reset.

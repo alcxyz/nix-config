@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-31
-**Amended:** 2026-10-31, the runner hold of [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) replaces the pressure guard's part, and runners are stopped only when idle; 2026-11-02, the retired CI Nix cache proxy no longer supplies Nix paths; 2026-11-05, xyz's store moves to ext4 ([#995](https://git.alc.xyz/alcxyz/nix-config/issues/995)); 2026-11-08, the store may keep its containers and volumes in RAM scratch ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)), and the reset clears both parts by age or disk use and the scratch alone when it fills; 2026-11-12, volumes on disk beside the store, which the API's start moves aside as trash ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, leftover containers reset the scratch alone ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, volumes in a filesystem on zram that the API's start makes afresh, whose use or failure also resets the scratch alone ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-13, a full scratch or volume filesystem drains a running pool job instead of skipping for it
+**Amended:** 2026-10-31, the runner hold of [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) replaces the pressure guard's part, and runners are stopped only when idle; 2026-11-02, the retired CI Nix cache proxy no longer supplies Nix paths; 2026-11-05, xyz's store moves to ext4 ([#995](https://git.alc.xyz/alcxyz/nix-config/issues/995)); 2026-11-08, the store may keep its containers and volumes in RAM scratch ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)), and the reset clears both parts by age or disk use and the scratch alone when it fills; 2026-11-12, volumes on disk beside the store, which the API's start moves aside as trash ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, leftover containers reset the scratch alone ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, volumes in a filesystem on zram that the API's start makes afresh, whose use or failure also resets the scratch alone ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-13, a full scratch or volume filesystem drains a running pool job instead of skipping for it; 2026-12-22, the text on a task container whose runner is gone corrected to what the reset does ([#1075](https://git.alc.xyz/alcxyz/nix-config/issues/1075))
 **History:** [replaced text](archive/0105-offline-podman-store-reset-history.md)
 **Supersedes:** [ADR-0083](archive/0083-podman-cleanup-completion-fence.md)
 **Applies to:** `modules/nixos/services/forgejo-actions-runner/podman-store-reset.{nix,sh}`,
@@ -92,9 +92,18 @@ the host is idle.
   either check fails, it removes its pauses and skips, and the next check,
   15 minutes after this one started, tries again: a job that runs longer
   keeps the pool paused for at most 10 minutes of each check while the
-  filesystem stays full. A Podman task container that no running pool
-  runner can drain still skips the reset. A pause someone else set skips the
-  reset; the reset removes its own pause once the runner is stopped, and its
+  filesystem stays full. With no pool runner running, a Podman task
+  container skips the reset without a pause. The reset does not check
+  which runner owns a task container: one whose own runner process is gone,
+  while a pool runner is running, pauses the pool for the same 10 minutes of
+  each check, and the check then skips with
+  `pool_not_drained socket=/run/forgejo-podman/podman.sock`. That repeats
+  until the container is gone; restarting `forgejo-runner-podman.service`
+  ends it, after stopping the pool runners as any runner stop does. The case
+  is accepted as rare rather than handled
+  ([#1075](https://git.alc.xyz/alcxyz/nix-config/issues/1075)). A pause
+  someone else set skips the reset; the reset removes its own pause once the
+  runner is stopped, and its
   `ExecStopPost` removes it on any other exit. The Docker
   runner, whose jobs use their own store, keeps the quiet interval, and a
   task container on its API skips the reset. A reset stops no
