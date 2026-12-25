@@ -55,7 +55,7 @@
       export PATH="$HOME/.nix-profile/bin:$PATH"
 
       config_home=${lib.escapeShellArg mergedDmsConfigDirectory}
-      settings_directory="$config_home/DankMaterialShell"
+      settings_directory="$config_home/dms"
       cheatsheets_directory="$settings_directory/cheatsheets"
       rm -rf "$config_home"
       install -d -m 0700 "$settings_directory" "$cheatsheets_directory"
@@ -63,12 +63,19 @@
       install -m 0600 ${mergedDmsCheatsheetFile} \
         "$cheatsheets_directory/xps-media-center.json"
 
-      plugin_settings="$HOME/.config/DankMaterialShell/plugin_settings.json"
+      # NixOS can be deployed before Home Manager, which still has DMS 1.x then.
+      ln -s dms "$config_home/DankMaterialShell"
+
+      user_settings_directory="$HOME/.config/dms"
+      if [ ! -d "$user_settings_directory" ]; then
+        user_settings_directory="$HOME/.config/DankMaterialShell"
+      fi
+      plugin_settings="$user_settings_directory/plugin_settings.json"
       if [ -e "$plugin_settings" ]; then
         ln -s "$plugin_settings" "$settings_directory/plugin_settings.json"
       fi
 
-      plugins_directory="$HOME/.config/DankMaterialShell/plugins"
+      plugins_directory="$user_settings_directory/plugins"
       if [ -d "$plugins_directory" ]; then
         ln -s "$plugins_directory" "$settings_directory/plugins"
       fi

@@ -125,20 +125,6 @@
         exit 2
       }
 
-      if [[ ''${1:-} == "--execute" ]]; then
-        shift
-        [[ ''${1:-} == "--request-id" && -n ''${2:-} ]] || usage
-        shift 2
-        [[ ''${1:-} == "--" ]] || usage
-        shift
-        (( $# > 0 )) || usage
-        [[ $(id -u) -eq 0 ]] || {
-          echo "dms-elevate: the executor must be started through Polkit" >&2
-          exit 1
-        }
-        exec "$@"
-      fi
-
       title=""
       reason=""
       impact=""
@@ -180,32 +166,6 @@
         exit 1
       }
 
-      request_id="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
-      context_file="$XDG_RUNTIME_DIR/dms-elevation-context.json"
-      context_tmp="$(mktemp "$XDG_RUNTIME_DIR/.dms-elevation-context.XXXXXX")"
-      self="$(readlink -f "$0")"
-      umask 077
-
-      cleanup() {
-        rm -f "$context_tmp"
-        if [[ -f "$context_file" ]] && [[ "$(jq -r '.requestId // empty' "$context_file" 2>/dev/null)" == "$request_id" ]]; then
-          rm -f "$context_file"
-        fi
-      }
-      trap cleanup EXIT HUP INT TERM
-
-      jq -n \
-        --arg title "$title" \
-        --arg reason "$reason" \
-        --arg impact "$impact" \
-        --arg commandLabel "$command_label" \
-        --arg requestId "$request_id" \
-        --argjson createdAt "$(date +%s%3N)" \
-        '{title: $title, reason: $reason, impact: $impact, commandLabel: $commandLabel, requestId: $requestId, createdAt: $createdAt}' \
-        > "$context_tmp"
-      chmod 0600 "$context_tmp"
-      mv -f "$context_tmp" "$context_file"
-
       pkexec_path="/run/wrappers/bin/pkexec"
       if [[ ! -x "$pkexec_path" ]]; then
         pkexec_path="$(command -v pkexec || true)"
@@ -215,23 +175,63 @@
         exit 1
       }
 
-      "$pkexec_path" "$self" --execute --request-id "$request_id" -- "$@"
+      if ! program="$(type -P -- "$1")"; then
+        echo "dms-elevate: cannot find $1" >&2
+        exit 127
+      fi
+      [[ "$program" == /* ]] || program="$PWD/$program"
+      set -- "$program" "''${@:2}"
+      if [[ "$program" == *=* ]]; then
+        echo "dms-elevate: env cannot run a program with \"=\" in its path: $program" >&2
+        exit 2
+      fi
+
+      request_id="$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+      context_file="$XDG_RUNTIME_DIR/dms-elevation-$request_id.json"
+      umask 077
+      context_tmp="$(mktemp "$XDG_RUNTIME_DIR/.dms-elevation.XXXXXX")"
+      cleanup() {
+        rm -f "$context_tmp" "$context_file"
+      }
+      trap cleanup EXIT HUP INT TERM
+
+      jq -n \
+        --arg title "$title" \
+        --arg reason "$reason" \
+        --arg impact "$impact" \
+        --arg commandLabel "$command_label" \
+        --arg command "$(printf '%q ' "$@")" \
+        --arg requestId "$request_id" \
+        --argjson createdAt "$(date +%s%3N)" \
+        '{title: $title, reason: $reason, impact: $impact, commandLabel: $commandLabel, command: $command, requestId: $requestId, createdAt: $createdAt}' \
+        > "$context_tmp"
+      chmod 0600 "$context_tmp"
+      mv -f "$context_tmp" "$context_file"
+
+      # Polkit gives the prompt only pkexec's message, which shows the command
+      # line and cuts a long one after 38 characters, keeping its last 37. The
+      # prompt finds this request's context by the ID, so it has to come early.
+      "$pkexec_path" /usr/bin/env "DMS=$request_id" "$@"
     '';
   };
   mergeJsonInto = targetFile: managedFile: ''
     settings_file="${targetFile}"
     settings_tmp="$settings_file.tmp"
 
-    mkdir -p "$(${pkgs.coreutils}/bin/dirname "$settings_file")"
-
-    if [ -e "$settings_file" ] && ${pkgs.jq}/bin/jq -e . "$settings_file" >/dev/null 2>&1 && ${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$settings_file" "${managedFile}" > "$settings_tmp"; then
-      mv "$settings_tmp" "$settings_file"
+    if [[ -v DRY_RUN ]]; then
+      echo "Would merge ${managedFile} into $settings_file"
     else
-      rm -f "$settings_file"
-      cp "${managedFile}" "$settings_file"
-      rm -f "$settings_tmp"
+      mkdir -p "$(${pkgs.coreutils}/bin/dirname "$settings_file")"
+
+      if [ -e "$settings_file" ] && ${pkgs.jq}/bin/jq -e . "$settings_file" >/dev/null 2>&1 && ${pkgs.jq}/bin/jq -s '.[0] * .[1]' "$settings_file" "${managedFile}" > "$settings_tmp"; then
+        mv "$settings_tmp" "$settings_file"
+      else
+        rm -f "$settings_file"
+        cp "${managedFile}" "$settings_file"
+        rm -f "$settings_tmp"
+      fi
+      chmod 0644 "$settings_file"
     fi
-    chmod 0644 "$settings_file"
   '';
   plugins = inputs.dms-plugins.srcs;
   # New owned-plugin revisions ship a stamped package. Retain compatibility
@@ -267,17 +267,9 @@
     then dankaiusagePkg + "/share/dms-plugins/DankAIUsage"
     else plugins.aiusage;
   danksessionPkg = inputs.danksession.packages.${pkgs.stdenv.hostPlatform.system}.danksession;
-  # Pinned in the package overlay (flake/pkgs.nix) and shared with the session
-  # splash, so the host builds quickshell once.
-  quickshellPkg = pkgs.quickshell;
   dmsPkg =
     inputs.dankMaterialShell.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs
     (old: {
-      patches =
-        (old.patches or [])
-        ++ [
-          ./patches/dms-cleanup-hyprland-conf-only-in-lua-session.patch
-        ];
       postInstall =
         (old.postInstall or "")
         + ''
@@ -293,9 +285,6 @@
           patch -d "$out/share/quickshell/dms" -p2 < ${./patches/dms-focused-polkit-surface.patch}
           patch -d "$out/share/quickshell/dms" -p2 < ${./patches/dms-credential-consent-details.patch}
           patch -d "$out/share/quickshell/dms" -p2 < ${./patches/dms-configurable-external-idle-inhibitors.patch}
-          # Region screenshots otherwise refocus a stale window, often on
-          # another workspace. Upstream only guards the workspace case (v1.6).
-          patch -d "$out/share/quickshell/dms" -p2 < ${./patches/dms-screenshot-focus-restore.patch}
           substituteInPlace "$out/share/quickshell/dms/Services/IdleService.qml" \
             --subst-var-by respectExternalInhibitors ${lib.boolToString cfg.idleLock.respectExternalInhibitors}
           substituteInPlace "$out/share/quickshell/dms/Modals/PolkitAuthSurfaceModal.qml" \
@@ -303,7 +292,7 @@
             --subst-var-by polkitModalHeight ${toString cfg.polkitDialog.height}
           ${lib.optionalString (cfg.audioOutputCommand != null) ''
             patch -d "$out/share/quickshell/dms" -p2 < ${./patches/dms-external-audio-output.patch}
-            substituteInPlace "$out/share/quickshell/dms/Services/AudioService.qml" \
+            substituteInPlace "$out/share/quickshell/dms/Services/PipewireAudioBackend.qml" \
               --subst-var-by audioOutputCommand ${lib.escapeShellArg cfg.audioOutputCommand}
           ''}
         '';
@@ -584,6 +573,8 @@ in {
       };
     };
 
+    # DMS 2.0 converts these keys to its own dock list when it first reads the
+    # settings file. After that the dock is changed in the DMS settings.
     dock = {
       enable = lib.mkEnableOption "Show the DMS dock";
 
@@ -664,17 +655,12 @@ in {
       enable = true;
       package = dmsPkg;
 
-      quickshell.package = quickshellPkg;
-
       systemd = {
         enable = false;
         restartIfChanged = true;
       };
 
       enableSystemMonitoring = !compact;
-      # DMS v1.5.3 defaults this to nixpkgs' deprecated dgop alias. Releases
-      # from v1.6 drop the option, so remove this line when updating DMS.
-      dgop.package = pkgs.dux-gop;
       enableVPN = !compact;
       enableDynamicTheming = !compact;
       enableAudioWavelength = !compact;
@@ -801,15 +787,31 @@ in {
       Install.WantedBy = ["wayland-wm@hyprland.desktop.service"];
     };
 
+    # DMS 2.0 moved its config directory and migrates it when it starts, but
+    # activation writes there first, and DMS would then keep these files over
+    # the user's. Do the same move here, before anything is linked or merged.
+    home.activation.dmsMigrateConfigDirectory = lib.hm.dag.entryBetween ["linkGeneration"] ["writeBoundary"] ''
+      legacy_dir="${config.xdg.configHome}/DankMaterialShell"
+      config_dir="${config.xdg.configHome}/dms"
+      if [ -d "$legacy_dir" ] && [ ! -L "$legacy_dir" ]; then
+        if [ -e "$config_dir" ] || [ -L "$config_dir" ]; then
+          errorEcho "Both $legacy_dir and $config_dir exist; merge them before switching."
+          exit 1
+        fi
+        run mv -T "$legacy_dir" "$config_dir"
+        run ln -s dms "$legacy_dir"
+      fi
+    '';
+
     home.activation.dmsManagedSettings = lib.mkIf (managedSettings != {}) (
-      lib.hm.dag.entryAfter ["writeBoundary"] ''
-        ${mergeJsonInto "${config.xdg.configHome}/DankMaterialShell/settings.json" managedSettingsFile}
+      lib.hm.dag.entryAfter ["linkGeneration"] ''
+        ${mergeJsonInto "${config.xdg.configHome}/dms/settings.json" managedSettingsFile}
       ''
     );
 
     home.activation.dmsManagedPluginSettings = lib.mkIf (managedPluginSettings != {}) (
       lib.hm.dag.entryAfter ["linkGeneration"] ''
-        ${mergeJsonInto "${config.xdg.configHome}/DankMaterialShell/plugin_settings.json" managedPluginSettingsFile}
+        ${mergeJsonInto "${config.xdg.configHome}/dms/plugin_settings.json" managedPluginSettingsFile}
       ''
     );
   };

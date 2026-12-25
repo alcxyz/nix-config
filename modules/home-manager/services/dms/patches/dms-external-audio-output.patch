@@ -1,13 +1,13 @@
-diff --git a/dms/Services/AudioService.qml b/dms/Services/AudioService.qml
-index 6868a47..112d888 100644
---- a/dms/Services/AudioService.qml
-+++ b/dms/Services/AudioService.qml
-@@ -127,7 +127,8 @@ Singleton {
-     function setSink(node: PwNode): bool {
-         if (!node)
-             return false;
--        Pipewire.preferredDefaultAudioSink = node;
-+        Quickshell.execDetached(["@audioOutputCommand@", "select-name", node.name]);
-+        Pipewire.preferredDefaultAudioSink = node;
-         return true;
-     }
+diff --git a/quickshell/Services/PipewireAudioBackend.qml b/quickshell/Services/PipewireAudioBackend.qml
+index dcf2970..42a060f 100644
+--- a/quickshell/Services/PipewireAudioBackend.qml
++++ b/quickshell/Services/PipewireAudioBackend.qml
+@@ -1,2 +1,3 @@
+ import QtQuick
++import Quickshell
+ import Quickshell.Services.Pipewire
+@@ -16,2 +17,4 @@ Item {
+     function setDefaultSink(node) {
++        if (node?.name)
++            Quickshell.execDetached(["@audioOutputCommand@", "select-name", node.name]);
+         Pipewire.preferredDefaultAudioSink = node;

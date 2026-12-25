@@ -44,8 +44,7 @@ in {
     inputLayouts = "no,us";
     inputOptions = "grp:alt_shift_toggle";
     laptopDisplayAutoSwitch.enable = true;
-    # DMS owns the Hyprland configuration on XPS and archives legacy .conf
-    # files when both formats exist.
+    # DMS owns the Hyprland configuration on XPS.
     manageLegacyConfig = false;
   };
   programs.niri.managed.enable = true;

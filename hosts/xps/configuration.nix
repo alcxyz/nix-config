@@ -374,7 +374,6 @@ in {
   # session is stopped; treat that normal lifecycle as successful.
   systemd.user.services.dms = {
     overrideStrategy = "asDropin";
-    path = [pkgs.quickshell];
     serviceConfig.SuccessExitStatus = 143;
   };
 

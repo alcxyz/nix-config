@@ -1,20 +1,17 @@
 diff --git a/quickshell/DMSShell.qml b/quickshell/DMSShell.qml
-index 84614d9..056c26c 100644
+index efca625..42c22c3 100644
 --- a/quickshell/DMSShell.qml
 +++ b/quickshell/DMSShell.qml
-@@ -432,9 +432,9 @@ Item {
+@@ -511,7 +511,7 @@ Item {
      LazyLoader {
          id: polkitAuthModalLoader
          active: false
--        readonly property PolkitAuthModal loadedModal: item as PolkitAuthModal
-+        readonly property PolkitAuthSurfaceModal loadedModal: item as PolkitAuthSurfaceModal
- 
--        PolkitAuthModal {
-+        PolkitAuthSurfaceModal {
-             id: polkitAuthModal
- 
-             Component.onCompleted: {
-@@ -451,8 +451,10 @@ Item {
+-        source: "Modals/PolkitAuthModal.qml"
++        source: "Modals/PolkitAuthSurfaceModal.qml"
+         readonly property var loadedModal: item
+         onItemChanged: {
+             if (!item)
+@@ -528,8 +528,11 @@ Item {
              if (PopoutService.systemUpdatePopout?.shouldBeVisible)
                  return;
              polkitAuthModalLoader.active = true;
@@ -22,13 +19,14 @@ index 84614d9..056c26c 100644
 -                polkitAuthModalLoader.loadedModal.show();
 +            if (polkitAuthModalLoader.loadedModal) {
 +                polkitAuthModalLoader.loadedModal.targetScreen = CompositorService.getFocusedScreen();
++                polkitAuthModalLoader.loadedModal.currentFlow = PolkitService.agent?.flow ?? null;
 +                polkitAuthModalLoader.loadedModal.open();
 +            }
          }
      }
  
 diff --git a/quickshell/Modals/PolkitAuthContent.qml b/quickshell/Modals/PolkitAuthContent.qml
-index 8fbfc72..7371d21 100644
+index 7fe6aeb..df4d4af 100644
 --- a/quickshell/Modals/PolkitAuthContent.qml
 +++ b/quickshell/Modals/PolkitAuthContent.qml
 @@ -1,4 +1,5 @@
@@ -37,246 +35,240 @@ index 8fbfc72..7371d21 100644
  import Quickshell.Io
  import qs.Common
  import qs.Services
-@@ -13,6 +14,17 @@ FocusScope {
+@@ -14,6 +15,24 @@ DDialog {
      property bool awaitingFprintForPassword: false
-     property var windowControls: null
-     readonly property int inputFieldHeight: Theme.fontSizeMedium + Theme.spacingL * 2
+     readonly property string inputPromptLabel: (root.currentFlow?.inputPrompt ?? "").replace(/[\s:]+$/, "")
+ 
 +    readonly property string requestAction: currentFlow?.actionId ?? ""
 +    readonly property string requestIdentity: currentFlow?.selectedIdentity?.displayName ?? ""
 +    readonly property bool hasTechnicalDetails: requestAction !== "" || requestIdentity !== ""
 +    property bool technicalDetailsExpanded: false
++    // dms-elevate runs the command as "/usr/bin/env DMS=<id> COMMAND". pkexec's message shortens a long
++    // command line in the middle, so the ID at its start is always there. It names the context file of
++    // exactly this request.
++    readonly property string elevationRequestId: requestAction === "org.freedesktop.policykit.exec" ? ((currentFlow?.message ?? "").match(/^[^\/]*\/usr\/bin\/env DMS=([0-9a-f]{8}) /)?.[1] ?? "") : ""
 +    property var elevationContext: ({})
-+    property bool elevationContextAccepted: false
-+    readonly property bool hasElevationContext: elevationContextAccepted && requestAction === "org.freedesktop.policykit.exec"
++    // The full command of this request, which pkexec's message can shorten. It cannot go stale like the
++    // caller's title and reason.
++    readonly property string elevationCommand: elevationRequestId !== "" && elevationContext.requestId === elevationRequestId ? (elevationContext.command ?? "") : ""
++    readonly property bool hasElevationContext: elevationCommand !== "" && elevationContext.fresh
 +    readonly property string requestTitle: hasElevationContext ? elevationContext.title : I18n.tr("Administrator permission required")
 +    readonly property string requestReason: hasElevationContext ? elevationContext.reason : (currentFlow?.message ?? "")
 +    readonly property string requestImpact: hasElevationContext ? (elevationContext.impact ?? "") : ""
 +    readonly property string requestCommandLabel: hasElevationContext ? (elevationContext.commandLabel ?? "") : ""
- 
++
      property string polkitEtcPamText: ""
      property string polkitLibPamText: ""
-@@ -66,8 +78,12 @@ FocusScope {
+     property string systemAuthPamText: ""
+@@ -32,10 +51,12 @@ DDialog {
  
-     function reset() {
+     focus: true
+ 
+-    title: I18n.tr("Authentication Required")
+-    supportingText: root.currentFlow?.message ?? ""
++    title: root.requestTitle
++    supportingText: root.requestReason
+     iconName: "lock"
+     acceptEnabled: !root.isLoading
++    // A queued request can follow without the dialog closing; it must not inherit the last one's input.
++    onCurrentFlowChanged: reset()
+     onRejected: cancelAuth()
+     onAccepted: submitAuth()
+ 
+@@ -47,6 +68,7 @@ DDialog {
          passwordInput = "";
-+        elevationContext = ({});
-+        elevationContextAccepted = false;
-+        elevationContextFile.reload();
          isLoading = false;
          awaitingFprintForPassword = false;
 +        technicalDetailsExpanded = false;
      }
  
      function _commitSubmit() {
-@@ -164,6 +180,33 @@ FocusScope {
+@@ -136,6 +158,42 @@ DDialog {
          onLoadFailed: root.passwordAuthPamText = ""
      }
  
 +    FileView {
-+        id: elevationContextFile
-+
-+        path: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/dms-elevation-context.json"
++        path: root.elevationRequestId !== "" ? (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/dms-elevation-" + root.elevationRequestId + ".json" : ""
 +        printErrors: false
-+        watchChanges: true
 +        onLoaded: {
-+            root.elevationContextAccepted = false;
 +            try {
 +                const context = JSON.parse(text());
 +                const age = Date.now() - Number(context.createdAt ?? 0);
-+                if (context.requestId && context.title && context.reason && age >= -2000 && age <= 30000) {
-+                    root.elevationContext = context;
-+                    root.elevationContextAccepted = true;
-+                } else {
-+                    root.elevationContext = ({});
-+                }
++                context.fresh = age >= -2000 && age <= 30000;
++                root.elevationContext = context;
 +            } catch (error) {
 +                root.elevationContext = ({});
 +            }
 +        }
-+        onLoadFailed: {
-+            root.elevationContext = ({});
-+            root.elevationContextAccepted = false;
-+        }
 +    }
 +
-     Item {
-         id: headerSection
-         anchors.left: parent.left
-@@ -193,14 +236,18 @@ FocusScope {
-             spacing: Theme.spacingXS
- 
-             StyledText {
--                text: I18n.tr("Authentication Required")
-+                text: root.requestTitle
-                 font.pixelSize: Theme.fontSizeLarge
-                 color: Theme.surfaceText
-                 font.weight: Font.Medium
-+                width: parent.width
-+                wrapMode: Text.Wrap
-+                maximumLineCount: 2
-+                elide: Text.ElideRight
-             }
- 
-             StyledText {
--                text: root.currentFlow?.message ?? ""
-+                text: root.requestReason
-                 font.pixelSize: Theme.fontSizeMedium
-                 color: Theme.surfaceTextMedium
-                 width: parent.width
-@@ -210,6 +257,15 @@ FocusScope {
-                 visible: text !== ""
-             }
- 
-+            StyledText {
-+                text: root.requestImpact
-+                font.pixelSize: Theme.fontSizeMedium
-+                color: Theme.surfaceTextMedium
-+                width: parent.width
-+                wrapMode: Text.Wrap
-+                visible: root.hasElevationContext && text !== ""
-+            }
++    StyledText {
++        text: root.requestImpact
++        textFormat: Text.PlainText
++        font.pixelSize: Theme.fontSizeMedium
++        color: Theme.onSurfaceVariant
++        width: parent.width
++        wrapMode: Text.Wrap
++        visible: text !== ""
++    }
 +
-             StyledText {
-                 text: root.currentFlow?.supplementaryMessage ?? ""
-                 font.pixelSize: Theme.fontSizeSmall
-@@ -251,6 +307,116 @@ FocusScope {
-         }
++    StyledText {
++        text: root.requestCommandLabel !== "" ? I18n.tr("Operation: %1").arg(root.requestCommandLabel) : ""
++        textFormat: Text.PlainText
++        font.pixelSize: Theme.fontSizeMedium
++        font.weight: Font.Medium
++        color: Theme.surfaceText
++        width: parent.width
++        wrapMode: Text.Wrap
++        visible: text !== ""
++    }
++
+     StyledText {
+         text: root.currentFlow?.supplementaryMessage ?? ""
+         font.pixelSize: Theme.fontSizeSmall
+@@ -148,6 +206,7 @@ DDialog {
+     DTextField {
+         id: passwordField
+ 
++        focus: true
+         width: parent.width
+         outlined: true
+         controlHeight: Theme.fieldHeightLarge
+@@ -166,6 +225,100 @@ DDialog {
+         onAccepted: root.submitAuth()
      }
  
 +    Rectangle {
-+        id: requestSummary
-+
-+        anchors.left: parent.left
-+        anchors.right: parent.right
-+        anchors.top: headerSection.bottom
-+        anchors.margins: Theme.spacingM
-+        readonly property real maxHeight: bottomSection.y - y - Theme.spacingM
-+        height: visible ? Math.min(detailsColumn.implicitHeight + Theme.spacingM * 2, maxHeight) : 0
++        width: parent.width
++        height: detailsColumn.implicitHeight + Theme.spacingM * 2
 +        color: Theme.surfaceContainerHigh
 +        radius: Theme.cornerRadius
 +        visible: root.hasTechnicalDetails || root.hasElevationContext
-+        clip: true
 +
-+        Flickable {
-+            id: detailsFlickable
++        Column {
++            id: detailsColumn
 +
-+            anchors.fill: parent
++            anchors.left: parent.left
++            anchors.right: parent.right
++            anchors.top: parent.top
 +            anchors.margins: Theme.spacingM
-+            contentHeight: detailsColumn.implicitHeight
-+            clip: true
-+            interactive: contentHeight > height
-+            boundsBehavior: Flickable.StopAtBounds
++            spacing: Theme.spacingXS
 +
-+            Column {
-+                id: detailsColumn
++            Item {
++                width: parent.width
++                height: Math.max(detailsIcon.height, detailsTitle.implicitHeight)
 +
-+                width: detailsFlickable.width
-+                spacing: Theme.spacingXS
++                Accessible.role: Accessible.Button
++                Accessible.name: detailsTitle.text
++                Accessible.onPressAction: root.technicalDetailsExpanded = !root.technicalDetailsExpanded
 +
-+                Item {
-+                    width: parent.width
-+                    height: Math.max(detailsIcon.height, detailsTitle.implicitHeight) + Theme.spacingM
++                DIcon {
++                    id: detailsIcon
 +
-+                    Row {
-+                        anchors.fill: parent
-+                        spacing: Theme.spacingS
-+
-+                        DankIcon {
-+                            id: detailsIcon
-+
-+                            name: root.technicalDetailsExpanded ? "expand_less" : "expand_more"
-+                            size: Theme.iconSizeSmall
-+                            anchors.verticalCenter: parent.verticalCenter
-+                        }
-+
-+                        StyledText {
-+                            id: detailsTitle
-+
-+                            text: I18n.tr("Technical details")
-+                            font.pixelSize: Theme.fontSizeMedium
-+                            font.weight: Font.Medium
-+                            color: Theme.surfaceText
-+                            width: parent.width - detailsIcon.width - Theme.spacingS
-+                            elide: Text.ElideRight
-+                            anchors.verticalCenter: parent.verticalCenter
-+                        }
-+                    }
-+
-+                    Accessible.role: Accessible.Button
-+                    Accessible.name: I18n.tr("Technical details")
-+                    Accessible.onPressAction: root.technicalDetailsExpanded = !root.technicalDetailsExpanded
-+
-+                    MouseArea {
-+                        anchors.fill: parent
-+                        hoverEnabled: true
-+                        cursorShape: Qt.PointingHandCursor
-+                        onClicked: root.technicalDetailsExpanded = !root.technicalDetailsExpanded
-+                    }
++                    anchors.left: parent.left
++                    anchors.verticalCenter: parent.verticalCenter
++                    name: root.technicalDetailsExpanded ? "expand_less" : "expand_more"
++                    size: Theme.iconSizeSmall
 +                }
 +
 +                StyledText {
-+                    text: root.requestIdentity !== "" ? I18n.tr("Authenticating as %1").arg(root.requestIdentity) : ""
-+                    font.pixelSize: Theme.fontSizeSmall
-+                    color: Theme.surfaceTextMedium
-+                    width: parent.width
-+                    visible: root.technicalDetailsExpanded && root.requestIdentity !== ""
-+                }
++                    id: detailsTitle
 +
-+                StyledText {
-+                    text: root.requestCommandLabel !== "" ? I18n.tr("Operation: %1").arg(root.requestCommandLabel) : ""
-+                    font.pixelSize: Theme.fontSizeSmall
-+                    color: Theme.surfaceTextMedium
-+                    width: parent.width
-+                    wrapMode: Text.WrapAnywhere
-+                    visible: root.technicalDetailsExpanded && root.requestCommandLabel !== ""
-+                }
-+
-+                StyledText {
-+                    text: root.requestAction !== "" ? I18n.tr("Polkit action: %1").arg(root.requestAction) : ""
-+                    font.pixelSize: Theme.fontSizeSmall
-+                    font.family: "monospace"
++                    anchors.left: detailsIcon.right
++                    anchors.leftMargin: Theme.spacingS
++                    anchors.right: parent.right
++                    anchors.verticalCenter: parent.verticalCenter
++                    text: I18n.tr("Technical details")
++                    font.pixelSize: Theme.fontSizeMedium
++                    font.weight: Font.Medium
 +                    color: Theme.surfaceText
-+                    width: parent.width
-+                    wrapMode: Text.WrapAnywhere
-+                    visible: root.technicalDetailsExpanded && root.requestAction !== ""
 +                }
 +
-+                StyledText {
-+                    text: root.hasElevationContext && (root.currentFlow?.message ?? "") !== "" ? I18n.tr("System message: %1").arg(root.currentFlow.message) : ""
-+                    font.pixelSize: Theme.fontSizeSmall
-+                    color: Theme.surfaceTextMedium
-+                    width: parent.width
-+                    wrapMode: Text.WrapAnywhere
-+                    visible: root.technicalDetailsExpanded && text !== ""
++                MouseArea {
++                    anchors.fill: parent
++                    cursorShape: Qt.PointingHandCursor
++                    onClicked: root.technicalDetailsExpanded = !root.technicalDetailsExpanded
 +                }
++            }
++
++            StyledText {
++                text: root.requestIdentity !== "" ? I18n.tr("Authenticating as %1").arg(root.requestIdentity) : ""
++                font.pixelSize: Theme.fontSizeSmall
++                color: Theme.onSurfaceVariant
++                width: parent.width
++                visible: root.technicalDetailsExpanded && text !== ""
++            }
++
++            StyledText {
++                text: root.requestAction !== "" ? I18n.tr("Polkit action: %1").arg(root.requestAction) : ""
++                font.pixelSize: Theme.fontSizeSmall
++                isMonospace: true
++                color: Theme.surfaceText
++                width: parent.width
++                wrapMode: Text.WrapAnywhere
++                visible: root.technicalDetailsExpanded && text !== ""
++            }
++
++            StyledText {
++                text: root.elevationCommand !== "" ? I18n.tr("Command: %1").arg(root.elevationCommand) : ""
++                textFormat: Text.PlainText
++                font.pixelSize: Theme.fontSizeSmall
++                isMonospace: true
++                color: Theme.surfaceText
++                width: parent.width
++                wrapMode: Text.WrapAnywhere
++                // Without a fresh title and reason, the command is what there is to judge the request by.
++                visible: (root.technicalDetailsExpanded || !root.hasElevationContext) && text !== ""
++            }
++
++            StyledText {
++                text: root.hasElevationContext && (root.currentFlow?.message ?? "") !== "" ? I18n.tr("System message: %1").arg(root.currentFlow.message) : ""
++                font.pixelSize: Theme.fontSizeSmall
++                color: Theme.onSurfaceVariant
++                width: parent.width
++                wrapMode: Text.WrapAnywhere
++                visible: root.technicalDetailsExpanded && text !== ""
 +            }
 +        }
 +    }
 +
-     Column {
-         id: bottomSection
-         anchors.left: parent.left
-@@ -350,7 +516,7 @@ FocusScope {
-                     StyledText {
-                         id: authText
-                         anchors.centerIn: parent
--                        text: I18n.tr("Authenticate")
-+                        text: I18n.tr("Authorize")
-                         font.pixelSize: Theme.fontSizeMedium
-                         color: Theme.background
-                         font.weight: Font.Medium
+     actions: [
+         DButton {
+             maximumWidth: root.actionWidth
+@@ -177,7 +330,7 @@ DDialog {
+         DButton {
+             maximumWidth: root.actionWidth
+             wrapText: true
+-            text: I18n.tr("Authenticate", "verb, polkit password dialog submit button")
++            text: I18n.tr("Authorize")
+             enabled: !root.isLoading
+             busy: root.isLoading
+             onClicked: root.submitAuth()
 diff --git a/quickshell/Modals/PolkitAuthSurfaceModal.qml b/quickshell/Modals/PolkitAuthSurfaceModal.qml
-index dd25fd5..79d559b 100644
+index fedbc64..08b7fff 100644
 --- a/quickshell/Modals/PolkitAuthSurfaceModal.qml
 +++ b/quickshell/Modals/PolkitAuthSurfaceModal.qml
-@@ -10,8 +10,8 @@ DankModal {
-     property var parentPopout: null
+@@ -20,8 +20,8 @@ DModal {
+     }
  
      layerNamespace: "dms:polkit-auth-surface"
--    modalWidth: 460
--    modalHeight: 220
-+    modalWidth: @polkitModalWidth@
-+    modalHeight: @polkitModalHeight@
-     backgroundColor: Theme.withAlpha(Theme.surfaceContainer, Theme.popupTransparency)
-     closeOnEscapeKey: true
+-    modalWidth: Math.min(Theme.dialogMaxWidth, screenWidth - Theme.spacingXL * 2)
+-    modalHeight: Math.min(screenHeight - Theme.spacingXL * 2, Math.max(220, contentLoader?.item?.implicitHeight ?? 0))
++    modalWidth: Math.min(@polkitModalWidth@, screenWidth - Theme.spacingXL * 2)
++    modalHeight: Math.min(screenHeight - Theme.spacingXL * 2, Math.max(@polkitModalHeight@, contentLoader?.item?.implicitHeight ?? 0))
+     closeOnEscapeKey: false
      closeOnBackgroundClick: false
+     allowStacking: true
+diff --git a/quickshell/Modules/ControlCenter/ControlCenterPopout.qml b/quickshell/Modules/ControlCenter/ControlCenterPopout.qml
+index 5ba683a..4c7a87a 100644
+--- a/quickshell/Modules/ControlCenter/ControlCenterPopout.qml
++++ b/quickshell/Modules/ControlCenter/ControlCenterPopout.qml
+@@ -175,7 +175,7 @@ DPopout {
+ 
+     property bool credentialsPromptOpen: NetworkService.credentialsRequested
+     property bool wifiPasswordModalOpen: PopoutService.wifiPasswordModal?.shouldBeVisible ?? false
+-    property bool polkitModalOpen: PopoutService.polkitAuthModal?.visible ?? false
++    property bool polkitModalOpen: PopoutService.polkitAuthModal?.shouldBeVisible ?? false
+     property bool anyModalOpen: credentialsPromptOpen || wifiPasswordModalOpen || polkitModalOpen || powerMenuOpen
+ 
+     backgroundInteractive: !anyModalOpen

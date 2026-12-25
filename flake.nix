@@ -128,7 +128,7 @@
     dankMaterialShell = {
       # Track stable releases explicitly: DMS is part of the interactive
       # desktop, so development-branch churn is a poor fit here.
-      url = "github:AvengeMedia/DankMaterialShell/v1.5.3";
+      url = "github:duxlabs-dev/dux-shell/v2.2.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

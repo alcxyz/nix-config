@@ -161,7 +161,9 @@ primary consent message while retaining the authority-provided identity,
 action, and command under a collapsed technical disclosure. Accept context only
 when DMS loads a fresh, short-lived file for an active Polkit execution request;
 the helper removes that file when its request finishes. Missing, expired, and
-third-party requests fall back to the unmodified Polkit message. Treat this
+third-party requests fall back to the unmodified Polkit message. Polkit shortens
+a long command in that message, so an expired request still shows its own full
+command, matched by a request ID, but none of the caller's wording. Treat this
 context as presentation only: it must never participate in the authorization
 decision.
 

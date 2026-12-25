@@ -200,9 +200,8 @@ in
                 _prev.makeModulesClosure (args // {allowMissing = true;});
             }
             // lib.optionalAttrs _prev.stdenv.hostPlatform.isLinux {
-              # The one quickshell for DMS, xps's DMS unit and the session
-              # splash: the upstream git build, since every variant is its own
-              # C++ build.
+              # The session splash uses the upstream git build. DMS brings its
+              # own Qt runtime.
               quickshell = inputs.quickshell.packages.${system}.default;
               # nixpkgs set opencode 2.2.5's node_modules hash under bun 1.4.2;
               # bun 1.4.4 filters optional dependencies by libc, so Linux gets

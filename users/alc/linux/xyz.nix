@@ -321,7 +321,7 @@ in {
   services.dms.settings = {
     audioVisualizerEnabled = false;
     scrollTitleEnabled = false;
-    waveProgressEnabled = false;
+    dashOptions.media.waveProgress = false;
   };
   services.dms.idleLock = {
     enable = true;

@@ -1,7 +1,167 @@
-diff --git a/dms/Services/IdleService.qml b/dms/Services/IdleService.qml
-index 16e2f39..9091cbd 100644
---- a/dms/Services/IdleService.qml
-+++ b/dms/Services/IdleService.qml
+diff --git a/quickshell/DMSShellIPC.qml b/quickshell/DMSShellIPC.qml
+index f50e13e..244dade 100644
+--- a/quickshell/DMSShellIPC.qml
++++ b/quickshell/DMSShellIPC.qml
+@@ -127,8 +127,10 @@ Item {
+     }
+ 
+     function idleInhibitStatusMessage() {
+-        if (!SessionService.idleInhibited)
++        if (!IdleService.inhibitActive)
+             return "Idle inhibit is disabled";
++        if (!SessionService.idleInhibited)
++            return "Idle inhibit is enabled automatically";
+         if (SessionData.idleInhibitedUntil <= 0)
+             return "Idle inhibit is enabled indefinitely";
+         const remainingMs = Math.max(0, SessionData.idleInhibitedUntil - Date.now());
+@@ -606,12 +608,12 @@ Item {
+ 
+     IpcHandler {
+         function toggle(): string {
+-            SessionService.toggleIdleInhibit();
++            IdleService.toggleInhibit();
+             return root.idleInhibitStatusMessage();
+         }
+ 
+         function enable(): string {
+-            SessionService.enableIdleInhibit();
++            IdleService.setInhibit(true);
+             return root.idleInhibitStatusMessage();
+         }
+ 
+@@ -619,12 +621,12 @@ Item {
+             const parsed = root.parseIdleInhibitMinutes(minutes);
+             if (parsed < 0)
+                 return "Invalid duration. Use minutes, e.g. 60.";
+-            SessionService.enableIdleInhibit(parsed);
++            IdleService.setInhibit(true, parsed);
+             return root.idleInhibitStatusMessage();
+         }
+ 
+         function disable(): string {
+-            SessionService.disableIdleInhibit();
++            IdleService.setInhibit(false);
+             return "Idle inhibit is disabled";
+         }
+ 
+diff --git a/quickshell/Modules/ControlCenter/Details/IdleInhibitorDetail.qml b/quickshell/Modules/ControlCenter/Details/IdleInhibitorDetail.qml
+index 5ae40b8..4edb4f5 100644
+--- a/quickshell/Modules/ControlCenter/Details/IdleInhibitorDetail.qml
++++ b/quickshell/Modules/ControlCenter/Details/IdleInhibitorDetail.qml
+@@ -7,7 +7,7 @@ import qs.Services
+ 
+ CcTimedModeDetail {
+     title: I18n.tr("Keep Awake")
+-    active: SessionService.idleInhibited
++    active: IdleService.inhibitActive
+     untilMs: SessionData.idleInhibitedUntil
+     iconName: "local_cafe"
+     toggleText: I18n.tr("Prevent screen timeout")
+@@ -44,8 +44,8 @@ CcTimedModeDetail {
+         }
+     ]
+ 
+-    onToggled: checked => checked ? SessionService.enableIdleInhibit(0) : SessionService.disableIdleInhibit()
+-    onPresetSelected: preset => SessionService.enableIdleInhibit(preset.minutes)
++    onToggled: checked => IdleService.setInhibit(checked)
++    onPresetSelected: preset => IdleService.setInhibit(true, preset.minutes)
+ 
+     CcGroup {
+         visible: SessionService.loginctlAvailable
+diff --git a/quickshell/Modules/ControlCenter/Widgets/IdleInhibitTile.qml b/quickshell/Modules/ControlCenter/Widgets/IdleInhibitTile.qml
+index d218c28..d3acc85 100644
+--- a/quickshell/Modules/ControlCenter/Widgets/IdleInhibitTile.qml
++++ b/quickshell/Modules/ControlCenter/Widgets/IdleInhibitTile.qml
+@@ -4,10 +4,10 @@ import qs.Services
+ 
+ CcTimedModeTile {
+     iconName: "local_cafe"
+-    title: SessionService.idleInhibited ? I18n.tr("Keeping Awake") : I18n.tr("Keep Awake")
+-    active: SessionService.idleInhibited || false
++    title: IdleService.inhibitActive ? I18n.tr("Keeping Awake") : I18n.tr("Keep Awake")
++    active: IdleService.inhibitActive
+     untilMs: SessionData.idleInhibitedUntil
+ 
+-    onClicked: SessionService.toggleIdleInhibit(widgetData?.durationMinutes)
+-    onDurationSelected: minutes => SessionService.enableIdleInhibit(minutes)
++    onClicked: IdleService.toggleInhibit(widgetData?.durationMinutes)
++    onDurationSelected: minutes => IdleService.setInhibit(true, minutes)
+ }
+diff --git a/quickshell/Modules/DBar/DBarWindow.qml b/quickshell/Modules/DBar/DBarWindow.qml
+index c7a4e91..4053e08 100644
+--- a/quickshell/Modules/DBar/DBarWindow.qml
++++ b/quickshell/Modules/DBar/DBarWindow.qml
+@@ -116,7 +116,7 @@ PanelWindow {
+ 
+     IdleInhibitor {
+         window: barWindow
+-        enabled: SessionService.idleInhibited || IdleService.externalInhibitActive
++        enabled: IdleService.inhibitActive
+     }
+ 
+     readonly property bool clickThrough: body.clickThroughEnabled && !body.editingWidgets
+diff --git a/quickshell/Modules/DBar/Widgets/ControlCenterButton.qml b/quickshell/Modules/DBar/Widgets/ControlCenterButton.qml
+index 27c3245..675ed85 100644
+--- a/quickshell/Modules/DBar/Widgets/ControlCenterButton.qml
++++ b/quickshell/Modules/DBar/Widgets/ControlCenterButton.qml
+@@ -354,7 +354,7 @@ BasePill {
+         case "printer":
+             return root.showPrinterIcon && CupsService.cupsAvailable && root.hasPrintJobs();
+         case "idleInhibitor":
+-            return root.showIdleInhibitorIcon && SessionService.idleInhibited;
++            return root.showIdleInhibitorIcon && IdleService.inhibitActive;
+         case "doNotDisturb":
+             return root.showDoNotDisturbIcon && SessionData.doNotDisturb;
+         default:
+diff --git a/quickshell/Modules/DBar/Widgets/IdleInhibitPresets.qml b/quickshell/Modules/DBar/Widgets/IdleInhibitPresets.qml
+index dfd2515..688873b 100644
+--- a/quickshell/Modules/DBar/Widgets/IdleInhibitPresets.qml
++++ b/quickshell/Modules/DBar/Widgets/IdleInhibitPresets.qml
+@@ -9,7 +9,7 @@ import "../../../Common/Format.js" as Format
+ Singleton {
+     property real nowMs: Date.now()
+ 
+-    readonly property bool active: SessionService.idleInhibited
++    readonly property bool active: IdleService.inhibitActive
+     readonly property bool timed: SessionData.idleInhibitedUntil > 0
+     readonly property real remainingMs: timed ? Math.max(0, SessionData.idleInhibitedUntil - nowMs) : 0
+     readonly property string status: timed ? Format.formatRemaining(remainingMs, I18n.tr("Off"), I18n.tr("%1 min left"), I18n.tr("%1 h left"), I18n.tr("%1 h %2 m left")) + " · " + I18n.tr("until %1", "lowercase, follows the remaining time after a separator, %1 is a clock time").arg(Format.formatUntil(SessionData.idleInhibitedUntil, SettingsData.use24HourClock)) : I18n.tr("On indefinitely")
+@@ -52,10 +52,10 @@ Singleton {
+     function selectPreset(option) {
+         if (!option)
+             return;
+-        SessionService.enableIdleInhibit(option.minutes);
++        IdleService.setInhibit(true, option.minutes);
+     }
+ 
+     function turnOff() {
+-        SessionService.disableIdleInhibit();
++        IdleService.setInhibit(false);
+     }
+ }
+diff --git a/quickshell/Modules/DBar/Widgets/IdleInhibitor.qml b/quickshell/Modules/DBar/Widgets/IdleInhibitor.qml
+index cd66c50..74c9e3e 100644
+--- a/quickshell/Modules/DBar/Widgets/IdleInhibitor.qml
++++ b/quickshell/Modules/DBar/Widgets/IdleInhibitor.qml
+@@ -20,11 +20,11 @@ BasePill {
+                 anchors.centerIn: parent
+                 name: "local_cafe"
+                 size: Theme.barIconSize(root.barThickness, -4, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
+-                filled: SessionService.idleInhibited
+-                color: SessionService.idleInhibited ? inhibitColor : idleColor
++                filled: IdleService.inhibitActive
++                color: IdleService.inhibitActive ? inhibitColor : idleColor
+             }
+         }
+     }
+ 
+-    onClicked: SessionService.toggleIdleInhibit()
++    onClicked: IdleService.toggleInhibit()
+ }
+diff --git a/quickshell/Services/IdleService.qml b/quickshell/Services/IdleService.qml
+index c48df57..39e31b5 100644
+--- a/quickshell/Services/IdleService.qml
++++ b/quickshell/Services/IdleService.qml
 @@ -12,7 +12,7 @@ Singleton {
      readonly property var log: Log.scoped("IdleService")
  
@@ -11,20 +171,22 @@ index 16e2f39..9091cbd 100644
  
      readonly property bool externalInhibitActive: DMSService.screensaverInhibited
  
-@@ -25,6 +25,28 @@ Singleton {
+@@ -24,6 +24,31 @@ Singleton {
+     readonly property int postLockMonitorTimeout: isOnBattery ? SettingsData.batteryPostLockMonitorTimeout : SettingsData.acPostLockMonitorTimeout
      readonly property bool postLockMonitorActive: isShellLocked && postLockMonitorTimeout > 0
  
-     readonly property bool mediaPlaying: MprisController.activePlayer !== null && MprisController.activePlayer.isPlaying
++    readonly property bool mediaPlaying: MprisController.activePlayer?.isPlaying ?? false
 +    readonly property bool automaticInhibitRequested: respectInhibitors && (externalInhibitActive || mediaPlaying)
 +    property bool automaticInhibitSuppressed: false
 +    readonly property bool automaticInhibitActive: automaticInhibitRequested && !automaticInhibitSuppressed
 +    readonly property bool inhibitActive: SessionService.idleInhibited || automaticInhibitActive
 +
-+    function setInhibit(active) {
++    // Without a duration this is a plain on or off, which an automatic inhibitor already satisfies.
++    function setInhibit(active, durationMinutes) {
 +        if (active) {
 +            automaticInhibitSuppressed = false;
-+            if (!automaticInhibitRequested && !SessionService.idleInhibited)
-+                SessionService.enableIdleInhibit();
++            if (durationMinutes !== undefined || (!automaticInhibitRequested && !SessionService.idleInhibited))
++                SessionService.enableIdleInhibit(durationMinutes);
 +        } else {
 +            automaticInhibitSuppressed = automaticInhibitRequested;
 +            if (SessionService.idleInhibited)
@@ -34,14 +196,14 @@ index 16e2f39..9091cbd 100644
 +        _rearmIdleMonitors();
 +    }
 +
-+    function toggleInhibit() {
-+        setInhibit(!inhibitActive);
++    function toggleInhibit(durationMinutes) {
++        setInhibit(!inhibitActive, durationMinutes);
 +    }
- 
++
      onEnabledChanged: _applyMonitorEnableds()
      onPostLockMonitorActiveChanged: _applyMonitorEnableds()
-@@ -38,8 +40,8 @@ Singleton {
-         // Gate on the shell's own inhibit state rather than relying on the
+     onMonitorTimeoutChanged: _rearmIdleMonitors()
+@@ -37,7 +62,7 @@ Singleton {
          // compositor honoring the bar-surface zwp_idle_inhibit inhibitor,
          // which goes inactive whenever the bar surface is occluded
          // (fullscreen windows) or hidden (auto-hide).
@@ -50,7 +212,7 @@ index 16e2f39..9091cbd 100644
          monitorOffMonitor.enabled = base && monitorTimeout > 0 && !postLockMonitorActive;
          postLockMonitorOffMonitor.enabled = enabled && postLockMonitorActive;
          lockMonitor.enabled = base && lockTimeout > 0;
-@@ -77,7 +77,9 @@ Singleton {
+@@ -115,7 +140,9 @@ Singleton {
      IdleMonitor {
          id: monitorOffMonitor
          timeout: root.monitorTimeout > 0 ? root.monitorTimeout : 86400
@@ -61,185 +223,53 @@ index 16e2f39..9091cbd 100644
          enabled: false
          onIsIdleChanged: {
              if (!enabled)
-@@ -100,7 +102,7 @@ Singleton {
+@@ -138,7 +165,9 @@ Singleton {
      IdleMonitor {
          id: postLockMonitorOffMonitor
          timeout: root.postLockMonitorTimeout > 0 ? root.postLockMonitorTimeout : 86400
 -        respectInhibitors: root.respectInhibitors
++        // Inhibitors are gated explicitly above. Do not let the shell's own
++        // layer-surface inhibitor feed back into and block its idle monitors.
 +        respectInhibitors: false
          enabled: false
          onIsIdleChanged: {
              if (!enabled)
-@@ -116,7 +118,7 @@ Singleton {
+@@ -154,7 +183,9 @@ Singleton {
      IdleMonitor {
          id: lockMonitor
          timeout: root.lockTimeout > 0 ? root.lockTimeout : 86400
 -        respectInhibitors: root.respectInhibitors
++        // Inhibitors are gated explicitly above. Do not let the shell's own
++        // layer-surface inhibitor feed back into and block its idle monitors.
 +        respectInhibitors: false
          enabled: false
          onIsIdleChanged: {
              if (!enabled)
-@@ -138,7 +140,7 @@ Singleton {
+@@ -176,7 +207,9 @@ Singleton {
      IdleMonitor {
          id: suspendMonitor
          timeout: root.suspendTimeout > 0 ? root.suspendTimeout : 86400
 -        respectInhibitors: root.respectInhibitors
++        // Inhibitors are gated explicitly above. Do not let the shell's own
++        // layer-surface inhibitor feed back into and block its idle monitors.
 +        respectInhibitors: false
          enabled: false
          onIsIdleChanged: {
              if (!enabled)
-@@ -192,12 +216,26 @@ Singleton {
-     onExternalInhibitActiveChanged: {
-         if (externalInhibitActive) {
-             const apps = DMSService.screensaverInhibitors.map(i => i.appName).join(", ");
-             log.info("External idle inhibit active from:", apps || "unknown");
-         } else {
-             log.info("External idle inhibit released");
-         }
+@@ -260,6 +293,16 @@ Singleton {
          _rearmIdleMonitors();
      }
-+
+ 
 +    onAutomaticInhibitRequestedChanged: {
 +        if (!automaticInhibitRequested)
 +            automaticInhibitSuppressed = false;
 +    }
 +
 +    onMediaPlayingChanged: {
-+        if (mediaPlaying) {
-+            log.info("Media playback idle inhibit active");
-+        } else {
-+            log.info("Media playback idle inhibit released");
-+        }
++        log.info(mediaPlaying ? "Media playback idle inhibit active" : "Media playback idle inhibit released");
 +        _rearmIdleMonitors();
 +    }
- 
-     Component.onCompleted: _applyMonitorEnableds()
- }
-diff --git a/dms/DMSShellIPC.qml b/dms/DMSShellIPC.qml
-index 3a97902..ae997b8 100644
---- a/dms/DMSShellIPC.qml
-+++ b/dms/DMSShellIPC.qml
-@@ -474,19 +474,19 @@ Item {
-     IpcHandler {
-         function toggle(): string {
--            SessionService.toggleIdleInhibit();
--            return SessionService.idleInhibited ? "Idle inhibit enabled" : "Idle inhibit disabled";
-+            IdleService.toggleInhibit();
-+            return IdleService.inhibitActive ? "Idle inhibit enabled" : "Idle inhibit disabled";
-         }
- 
-         function enable(): string {
--            SessionService.enableIdleInhibit();
-+            IdleService.setInhibit(true);
-             return "Idle inhibit enabled";
-         }
- 
-         function disable(): string {
--            SessionService.disableIdleInhibit();
-+            IdleService.setInhibit(false);
-             return "Idle inhibit disabled";
-         }
- 
-         function status(): string {
--            return SessionService.idleInhibited ? "Idle inhibit is enabled" : "Idle inhibit is disabled";
-+            return IdleService.inhibitActive ? "Idle inhibit is enabled" : "Idle inhibit is disabled";
-         }
- 
-         function reason(newReason: string): string {
-diff --git a/dms/Modules/DankBar/DankBarWindow.qml b/dms/Modules/DankBar/DankBarWindow.qml
-index 2c9156a..7de39ef 100644
---- a/dms/Modules/DankBar/DankBarWindow.qml
-+++ b/dms/Modules/DankBar/DankBarWindow.qml
-@@ -674,7 +674,7 @@ PanelWindow {
- 
-     IdleInhibitor {
-         window: barWindow
--        enabled: SessionService.idleInhibited || IdleService.externalInhibitActive
-+        enabled: IdleService.inhibitActive
-     }
- 
-     Connections {
-diff --git a/dms/Modules/DankBar/Widgets/IdleInhibitor.qml b/dms/Modules/DankBar/Widgets/IdleInhibitor.qml
-index 265058c..4678f2d 100644
---- a/dms/Modules/DankBar/Widgets/IdleInhibitor.qml
-+++ b/dms/Modules/DankBar/Widgets/IdleInhibitor.qml
-@@ -15,7 +15,7 @@ BasePill {
-             DankIcon {
-                 id: icon
-                 anchors.centerIn: parent
--                name: SessionService.idleInhibited ? "motion_sensor_active" : "motion_sensor_idle"
-+                name: IdleService.inhibitActive ? "motion_sensor_active" : "motion_sensor_idle"
-                 size: Theme.barIconSize(root.barThickness, -4, root.barConfig?.maximizeWidgetIcons, root.barConfig?.iconScale)
-                 color: Theme.widgetTextColor
-             }
-@@ -29,7 +29,7 @@ BasePill {
-             root.triggerRipple(this, mouse.x, mouse.y);
-         }
-         onClicked: {
--            SessionService.toggleIdleInhibit();
-+            IdleService.toggleInhibit();
-         }
-     }
- }
-diff --git a/dms/Modules/DankBar/Widgets/ControlCenterButton.qml b/dms/Modules/DankBar/Widgets/ControlCenterButton.qml
-index b21ca7f..7d03ed4 100644
---- a/dms/Modules/DankBar/Widgets/ControlCenterButton.qml
-+++ b/dms/Modules/DankBar/Widgets/ControlCenterButton.qml
-@@ -357,7 +357,7 @@ BasePill {
-         case "printer":
-             return root.showPrinterIcon && CupsService.cupsAvailable && root.hasPrintJobs();
-         case "idleInhibitor":
--            return root.showIdleInhibitorIcon && SessionService.idleInhibited;
-+            return root.showIdleInhibitorIcon && IdleService.inhibitActive;
-         case "doNotDisturb":
-             return root.showDoNotDisturbIcon && SessionData.doNotDisturb;
-         default:
-diff --git a/dms/Modules/ControlCenter/Components/DragDropGrid.qml b/dms/Modules/ControlCenter/Components/DragDropGrid.qml
-index 262d99f..f019255 100644
---- a/dms/Modules/ControlCenter/Components/DragDropGrid.qml
-+++ b/dms/Modules/ControlCenter/Components/DragDropGrid.qml
-@@ -750,7 +750,7 @@ Item {
-                 case "darkMode":
-                     return I18n.tr("Dark Mode");
-                 case "idleInhibitor":
--                    return SessionService.idleInhibited ? I18n.tr("Keeping Awake") : I18n.tr("Keep Awake");
-+                    return IdleService.inhibitActive ? I18n.tr("Keeping Awake") : I18n.tr("Keep Awake");
-                 default:
-                     return I18n.tr("Unknown", "widget status");
-                 }
-@@ -772,7 +772,7 @@ Item {
-                 case "darkMode":
-                     return !SessionData.isLightMode;
-                 case "idleInhibitor":
--                    return SessionService.idleInhibited || false;
-+                    return IdleService.inhibitActive;
-                 default:
-                     return false;
-                 }
-@@ -799,7 +799,7 @@ Item {
-                     }
-                 case "idleInhibitor":
-                     {
--                        SessionService.toggleIdleInhibit();
-+                        IdleService.toggleInhibit();
-                         break;
-                     }
-                 }
-@@ -848,7 +848,7 @@ Item {
-                 case "doNotDisturb":
-                     return SessionData.doNotDisturb || false;
-                 case "idleInhibitor":
--                    return SessionService.idleInhibited || false;
-+                    return IdleService.inhibitActive;
-                 default:
-                     return false;
-                 }
-@@ -880,7 +880,7 @@ Item {
-                     }
-                 case "idleInhibitor":
-                     {
--                        SessionService.toggleIdleInhibit();
-+                        IdleService.toggleInhibit();
-                         break;
-                     }
-                 }
++
+     onSleepBlockedChanged: {
+         log.info(sleepBlocked ? "Sleep blocked by logind inhibitor" : "Sleep inhibitor released");
+         if (sleepBlocked || !suspendMonitor.enabled || !suspendMonitor.isIdle)
