@@ -1338,11 +1338,11 @@
         "restricted-codex-nixpkgs": "restricted-codex-nixpkgs"
       },
       "locked": {
-        "lastModified": 1798174207,
-        "narHash": "sha256-KYOOU2ClSFOVlumIBwO+yo60UD+i0LOX5bBvDGKCMyU=",
+        "lastModified": 1798178010,
+        "narHash": "sha256-Jug/YsaouvVOQP+PkoRHoklp0Ovb16o9a9XFtJcmt3E=",
         "ref": "dev",
-        "rev": "f44ace93c40806b7fd7de3b7e8e16eaf5a6ee435",
-        "revCount": 137,
+        "rev": "c06b1d4a109e53495c448dc7a4fa5d91014000d8",
+        "revCount": 138,
         "type": "git",
         "url": "https://git.alc.xyz/alcxyz/pandora.git"
       },
