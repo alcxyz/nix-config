@@ -11,6 +11,29 @@
   ));
   hasWorkspaceConsumers = builtins.elem pkgs.stdenv.hostPlatform.system workspaceSystems;
 
+  # Runner hosts whose CI runners are turned off, with
+  # services.forgejo-actions-runner.enable = false in the host's
+  # configuration. The runner contracts fail for any other host left off, and
+  # for a host listed here whose runners are on again.
+  runnersAllowedOff = [];
+  runnersEnabled = host: host.config.services.forgejo-actions-runner.enable;
+  withRunners = enable: host:
+    if runnersEnabled host == enable
+    then host
+    else host.extendModules {modules = [{services.forgejo-actions-runner.enable = lib.mkForce enable;}];};
+  configuredRunnerHosts = {
+    inherit
+      (self.nixosConfigurations)
+      nex
+      nux
+      xev
+      xyz
+      ;
+  };
+  # The contracts check every host's runners as configured for when they are
+  # on, so turning a host's runners off neither breaks nor hides a check.
+  runnerHosts = lib.mapAttrs (_: withRunners true) configuredRunnerHosts;
+
   mkRepoCheck = name: nativeBuildInputs: command:
     pkgs.runCommand name {inherit nativeBuildInputs src;} ''
       cp -R "$src" source
@@ -190,15 +213,6 @@ in {
   forgejo-orphan-monitor-credential-isolation = import ./forgejo-orphan-monitor-vm.nix {inherit pkgs;};
 
   forgejo-runner-pool-contract = let
-    runnerHosts = {
-      inherit
-        (self.nixosConfigurations)
-        nex
-        nux
-        xev
-        xyz
-        ;
-    };
     runners = lib.mapAttrs (_: host: host.config.services.forgejo-actions-runner) runnerHosts;
     # Jobs per runner (ADR-0041, ADR-0106): every Docker runner and every
     # Podman pool runner takes one. xev, nex and nux run one pool runner, so
@@ -237,7 +251,7 @@ in {
       [runners.${host}.podmanCanary.runnerConfig]
       ++ lib.optional runners.${host}.podmanCanary.secondSlot.enable runners.${host}.podmanCanary.secondSlot.runnerConfig;
   in
-    assert lib.all (runner: runner.enable) (lib.attrValues runners);
+    assert lib.all (host: !(runnersEnabled configuredRunnerHosts.${host}) == lib.elem host runnersAllowedOff) (lib.attrNames configuredRunnerHosts);
     assert lib.all (runner: runner.podmanStoreReset.enable && runner.runnerHold.diskSpace.enable && runner.runnerHold.alert.enable) (lib.attrValues runners);
     assert runners.xyz.runnerHold.diskSpace.path == "/" && runners.xyz.runnerHold.diskSpace.extraPaths == ["/ext4"];
     # Only xyz holds its runners for games (ADR-0106).
@@ -387,8 +401,37 @@ in {
         touch "$out"
       '';
 
+  # Turning a real host's runners off leaves a valid configuration with only
+  # the move of the runner's old files. The storage a host sets aside for its
+  # runners stays, since docker.service may depend on it.
+  forgejo-runner-off-contract = let
+    left = host: let
+      inherit ((withRunners false host).config) assertions fileSystems systemd users;
+      on = (withRunners true host).config;
+      docker = ["docker.service" "xyz-runtime-storage-policy.service"];
+      units = lib.concatMap lib.attrNames [systemd.services systemd.timers systemd.sockets systemd.slices];
+    in {
+      failed = map (check: check.message) (lib.filter (check: !check.assertion) assertions);
+      units = lib.filter (name: builtins.match "forgejobuilds|forgejo-(actions|nix-cache|podman-runner|podman-store|runner).*" name != null) units;
+      accounts = lib.filter (lib.hasPrefix "forgejo-") (lib.attrNames users.users);
+      changed =
+        lib.filter (unit: systemd.units.${unit}.text or "" != on.systemd.units.${unit}.text or "") docker
+        ++ lib.optional (lib.attrNames fileSystems != lib.attrNames on.fileSystems) "fileSystems";
+    };
+    expected = {
+      failed = [];
+      units = ["forgejo-runner-state-migration"];
+      accounts = [];
+      changed = [];
+    };
+    wrong = lib.filterAttrs (_: found: found != expected) (lib.mapAttrs (_: left) configuredRunnerHosts);
+  in
+    if wrong == {}
+    then pkgs.runCommand "forgejo-runner-off-contract" {} ''touch "$out"''
+    else throw "turning the runners off leaves: ${builtins.toJSON wrong}";
+
   forgejo-runner-resource-policy-contract = let
-    xyz = self.nixosConfigurations.xyz.config;
+    xyz = runnerHosts.xyz.config;
     runner = xyz.services.forgejo-actions-runner;
     runnerUnit = xyz.systemd.services.forgejo-actions-runner;
     policyUnit = xyz.systemd.services.forgejo-runner-resource-policy;
@@ -398,9 +441,9 @@ in {
     services = xyz.systemd.services;
     percent = value: lib.toInt (lib.removeSuffix "%" value);
     serverConfigs = [
-      self.nixosConfigurations.xev.config
-      self.nixosConfigurations.nux.config
-      self.nixosConfigurations.nex.config
+      runnerHosts.xev.config
+      runnerHosts.nux.config
+      runnerHosts.nex.config
     ];
     serverRunners = map (host: host.services.forgejo-actions-runner) serverConfigs;
     mockGetconf = pkgs.writeShellScript "mock-getconf" ''
@@ -420,10 +463,9 @@ in {
     cgroupParent = lib.getExe runner.podmanCanary.cgroupParentCommand;
     serverPolicy = (lib.head serverConfigs).systemd.services.forgejo-runner-resource-policy.serviceConfig.ExecStart;
   in
-    assert lib.all (server: server.services.forgejo-actions-runner.enable) serverConfigs;
-    assert self.nixosConfigurations.xev.config.services.forgejo-actions-runner.resourcePolicy.cpuQuotaPercent == 50;
-    assert self.nixosConfigurations.nux.config.services.forgejo-actions-runner.resourcePolicy.cpuQuotaPercent == 75;
-    assert self.nixosConfigurations.nex.config.services.forgejo-actions-runner.resourcePolicy.cpuQuotaPercent == 75;
+    assert runnerHosts.xev.config.services.forgejo-actions-runner.resourcePolicy.cpuQuotaPercent == 50;
+    assert runnerHosts.nux.config.services.forgejo-actions-runner.resourcePolicy.cpuQuotaPercent == 75;
+    assert runnerHosts.nex.config.services.forgejo-actions-runner.resourcePolicy.cpuQuotaPercent == 75;
     assert runner.resourcePolicy.enable;
     assert runner.isolatedDocker.enable;
     assert !(builtins.elem "--cgroup-parent=forgejobuilds.slice" runner.containerOptions);
@@ -658,7 +700,7 @@ in {
       '';
 
   storage-health-monitor-contract = let
-    host = self.nixosConfigurations.xyz.config;
+    host = runnerHosts.xyz.config;
     monitored = host.services.storage-health-monitor.units;
     recent = builtins.filter (unit: unit.mode == "recent-success") monitored;
     holdUnits = builtins.filter (unit: unit.name == "forgejo-runner-hold.service" || unit.name == "game-signal.service") monitored;

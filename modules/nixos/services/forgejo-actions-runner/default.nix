@@ -15,7 +15,7 @@
   dockerSocket = lib.removePrefix "unix://" cfg.dockerHost;
 
   settingsFormat = pkgs.formats.yaml {};
-  stateDir = "/var/lib/forgejo/runner";
+  inherit (cfg) stateDir;
   runtimeDir = "/run/forgejo-runner";
   envFile = "${runtimeDir}/${cfg.name}.env";
   nameFile = "${stateDir}/.runner-name";
@@ -230,6 +230,7 @@
   };
 in {
   imports = [
+    ./state-directory.nix
     ./runner-hold.nix
     ./runner-restart.nix
     ./podman-store-reset.nix
@@ -245,7 +246,10 @@ in {
   ];
 
   options.services.forgejo-actions-runner = {
-    enable = lib.mkEnableOption "native Forgejo Actions runner";
+    # The host's CI switch: off removes every runner, Docker and Podman, with
+    # the engines, timers, checks and alerts that serve them, and keeps their
+    # state on disk, so turning it on again needs no new registration.
+    enable = lib.mkEnableOption "the native Forgejo Actions runners of this host";
 
     package = lib.mkPackageOption pkgs "forgejo-runner" {};
 
@@ -653,12 +657,6 @@ in {
       })
       secretKeys
     );
-
-    systemd.tmpfiles.rules = [
-      "d /var/lib/forgejo 0750 forgejo-runner forgejo-runner -"
-      "d ${stateDir} 0750 forgejo-runner forgejo-runner -"
-      "Z ${stateDir} 0750 forgejo-runner forgejo-runner -"
-    ];
 
     systemd.services.forgejo-actions-runner = {
       description = "Forgejo Actions Runner (${cfg.name})";

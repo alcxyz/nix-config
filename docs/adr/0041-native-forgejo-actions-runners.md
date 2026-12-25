@@ -1,7 +1,7 @@
 # ADR-0041: Native Forgejo Actions runners
 
 **Status:** Accepted
-**Date:** 2026-05-07, updated 2026-11-05 (the runner restart pauses runners until their jobs finish, per nix-packages ADR-0017)
+**Date:** 2026-05-07, updated 2026-11-05 (the runner restart pauses runners until their jobs finish, per nix-packages ADR-0017), 2026-12-25 (the Docker runner's own state directory, and turning a host's runners off)
 **Amended:** 2026-10-31, fewer slots on xyz and xev, and the runner hold of [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) replaces the pressure guards; 2026-11-02, one `forgejo-docker` pool label and a 75% CPU ceiling on nux and nex; 2026-11-03, the Docker aliases and host-name labels retired; 2026-11-03, the dedicated `ci-fast` runners retired; 2026-11-03, runners named host-engine; 2026-11-05, a second pool slot on xyz as a trial ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-07, xyz keeps its second pool slot ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-08, one pool slot per host and higher memory limits for RAM job scratch ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027), [ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-10, a second pool slot and 64%/69% memory limits on xyz ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-11, xyz's slice is one budget shared with the nix-daemon ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, every runner host's memory limits shrink by the zram set aside for job volumes ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md))
 **History:** [replaced text](archive/0041-native-forgejo-actions-runners-history.md)
 **Applies to:** Forgejo Actions runner services, `hosts/xyz`, `hosts/xev`, `hosts/nux`, `hosts/nex`
@@ -115,6 +115,29 @@ registration keeps those jobs to that user's repositories.
   cancels a job on purpose. `nixfleet runners restart` starts it on each host
   (nix-packages ADR-0017); it changes nothing about the runner hold, whose stop
   of a paused runner is an ordinary stop.
+- The Docker runner keeps its registration, action cache and host work
+  directory in `/var/lib/forgejo-actions-runner`, as each Podman runner does
+  under its unit's name. `/var/lib/forgejo` is the default directory of a
+  Forgejo server, so nothing of the runner owns, creates or cleans it. Until
+  2026-12-25 the state was in `/var/lib/forgejo/runner`;
+  `forgejo-runner-state-migration.service` moves it by a rename, so the runner
+  keeps its registration and cache. A switch and every runner start run it,
+  and it acts only while the runner is stopped: a switch interrupts no job,
+  and the next start or `nixfleet runners restart` moves the files of a runner
+  that was running. If both directories hold files, or the old one holds other
+  files but none of the registration's, it moves nothing and the runner does
+  not start until the operator has removed one. A generation from before the
+  move registers the runner again beside its old entry, unless the operator
+  stops the runner and moves the directory back first. Remove the unit once
+  every runner host has moved.
+- `services.forgejo-actions-runner.enable = false` in a host's configuration
+  turns all its runners off, with their engines, timers and accounts. Nothing
+  pings the host's `ci-runners` alert check any more, so pause that check
+  until the runners are on again. Their state stays on disk, so turning them
+  on again needs no new registration. The switch stops the runners and waits
+  for their running jobs, up to `shutdownTimeoutSeconds`. The runner contracts
+  fail for a host left off unless `runnersAllowedOff` in
+  `flake/checks/default.nix` lists it.
 - Forgejo runners pull work independently and provide no strict round-robin
   placement guarantee. Shared labels make all four hosts eligible, while the
   per-host caps prevent one server-worker from accepting a concurrent build

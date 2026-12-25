@@ -74,6 +74,8 @@ python3 flake/checks/test-forgejo-runner-restart.py \
   modules/nixos/services/forgejo-actions-runner/runner-record.sh \
   modules/nixos/services/forgejo-actions-runner/runner-status.sh \
   modules/nixos/services/forgejo-actions-runner/runner-restart.sh
+python3 flake/checks/test-forgejo-runner-state-migration.py \
+  modules/nixos/services/forgejo-actions-runner/runner-state-migration.sh
 
 python3 scripts/checks/test-storage-mount-contracts.py
 python3 scripts/checks/test-wolf-coop-manager.py

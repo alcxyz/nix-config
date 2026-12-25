@@ -44,6 +44,11 @@ else let
     }).config;
   host = evaluate true;
   legacy = evaluate false;
+  # Everything a host configures for its runners, with the runners off.
+  off = evaluateWith true {enable = lib.mkForce false;};
+  # The runner's first directory is a Forgejo server's default one (ADR-0041).
+  managesOldDirectory = config:
+    lib.any (rule: builtins.match "[^ ]+ /var/lib/forgejo([/ ].*)?" rule != null) config.systemd.tmpfiles.rules;
   # The resource policy on the shared host Docker daemon, which has no
   # forgejo-runner-docker.service: its script must not touch that unit.
   legacyPolicy = (evaluateWith false {resourcePolicy.enable = true;}).systemd.services.forgejo-runner-resource-policy.serviceConfig.ExecStart;
@@ -109,6 +114,18 @@ in
   assert services.forgejo-actions-runner.environment.RUNNER_UNIT == "forgejo-actions-runner.service";
   assert services.forgejo-actions-runner.environment.STATE_DIR == "/run/forgejo-runner-hold";
   assert !(lib.hasInfix "lifecycle-ready" (toString (services.forgejo-actions-runner.serviceConfig.ExecStartPre or "")));
+  assert !(managesOldDirectory host) && !(managesOldDirectory legacy) && !(managesOldDirectory off);
+  assert builtins.elem "d /var/lib/forgejo-actions-runner 0750 forgejo-runner forgejo-runner -" host.systemd.tmpfiles.rules;
+  assert services.forgejo-actions-runner.serviceConfig.WorkingDirectory == "/var/lib/forgejo-actions-runner";
+  assert services.forgejo-actions-runner.environment.HOME == "/var/lib/forgejo-actions-runner";
+  # The state moves before any start, and also where the runners are off.
+  assert lib.all (field: builtins.elem "forgejo-runner-state-migration.service" services.forgejo-actions-runner.${field}) ["requires" "after"];
+  assert lib.all (config: config.systemd.services.forgejo-runner-state-migration.wantedBy == ["multi-user.target"]) [host legacy off];
+  assert !(services.forgejo-runner-state-migration.serviceConfig.RemainAfterExit or false);
+  # Off leaves no runner, engine, timer, account or alert.
+  assert lib.filter (lib.hasInfix "forgejo") (lib.attrNames off.systemd.services) == ["forgejo-runner-state-migration"];
+  assert lib.filter (lib.hasInfix "forgejo") (lib.attrNames off.systemd.timers ++ lib.attrNames off.systemd.sockets ++ lib.attrNames off.systemd.slices ++ lib.attrNames off.users.users) == [];
+  assert off.services.nixfleet-boot-check.runnerUnits == [] && off.sops.secrets == {};
   assert builtins.elem "forgejo-runner-docker.service" services.forgejo-runner-cache-prune.requires;
   assert lib.hasPrefix "+" services.forgejo-runner-docker.serviceConfig.ExecCondition;
   assert builtins.elem "d /run/forgejo-runner-hold 0700 root root -" host.systemd.tmpfiles.rules;

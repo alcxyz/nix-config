@@ -20,6 +20,14 @@ and the Podman canary labels were retired
 ([#957](https://git.alc.xyz/alcxyz/nix-config/issues/957)); a job that asks for
 one waits forever, since Forgejo has no label fallback.
 
+To turn one host's runners off, set
+`services.forgejo-actions-runner.enable = false` in its configuration and list
+it in `runnersAllowedOff` in
+[`flake/checks/default.nix`](../flake/checks/default.nix). Its jobs then wait
+for the other hosts that serve the label. Pause the host's `ci-runners` check
+in Healthchecks meanwhile, or it reports the missing pings
+([ADR-0041](adr/0041-native-forgejo-actions-runners.md)).
+
 Jobs on xyz yield to desktop work and stop being admitted while a game runs,
 whatever their label.
 

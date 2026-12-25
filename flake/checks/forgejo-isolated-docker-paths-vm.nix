@@ -156,7 +156,7 @@ in
       machine.succeed("docker run --detach --name host-manual-pause host-fixture:local")
       machine.succeed("docker pause host-manual-pause")
 
-      machine.succeed("systemd-run --unit=qualification-runner --uid=forgejo-runner --gid=forgejo-runner --working-directory=/run/forgejo-qualification --setenv=HOME=/var/lib/forgejo/runner --setenv=DOCKER_HOST=unix:///run/forgejo-docker/docker.sock ${pkgs.forgejo-runner}/bin/forgejo-runner exec --no-recurse --container-daemon-socket=unix:///run/forgejo-docker/docker.sock --workflows .forgejo/workflows/qualification.yml --image runner-fixture:local push")
+      machine.succeed("systemd-run --unit=qualification-runner --uid=forgejo-runner --gid=forgejo-runner --working-directory=/run/forgejo-qualification --setenv=HOME=/var/lib/forgejo-actions-runner --setenv=DOCKER_HOST=unix:///run/forgejo-docker/docker.sock ${pkgs.forgejo-runner}/bin/forgejo-runner exec --no-recurse --container-daemon-socket=unix:///run/forgejo-docker/docker.sock --workflows .forgejo/workflows/qualification.yml --image runner-fixture:local push")
       machine.wait_until_succeeds("journalctl -u qualification-runner.service --no-pager | grep -q action-ready || ! systemctl is-active --quiet qualification-runner.service", timeout=120)
       action_log = machine.succeed("journalctl -u qualification-runner.service --no-pager")
       assert "action-ready" in action_log, action_log

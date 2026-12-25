@@ -108,7 +108,7 @@ class DevelopmentCI(unittest.TestCase):
         self.assertEqual(sum(call.startswith("treefmt:") for call in calls), 2)
         self.assertEqual(sum(call.startswith("shellcheck:") for call in calls), 8)
         self.assertEqual(calls.count("shellcheck:--shell=bash --exclude=SC2034 -"), 2)
-        self.assertEqual(sum(call.startswith("python3:") for call in calls), 18)
+        self.assertEqual(sum(call.startswith("python3:") for call in calls), 19)
         self.assertIn(
             "python3:modules/nixos/services/storage-health-monitor/test-send-ping.py", calls)
         self.assertIn(
@@ -121,6 +121,9 @@ class DevelopmentCI(unittest.TestCase):
             "modules/nixos/services/forgejo-actions-runner/runner-record.sh "
             "modules/nixos/services/forgejo-actions-runner/runner-status.sh "
             "modules/nixos/services/forgejo-actions-runner/runner-restart.sh", calls)
+        self.assertIn(
+            "python3:flake/checks/test-forgejo-runner-state-migration.py "
+            "modules/nixos/services/forgejo-actions-runner/runner-state-migration.sh", calls)
         self.assertIn("python3:scripts/checks/test-podman-canary-logs.py", calls)
         self.assertIn("shellcheck:--shell=bash --exclude=SC2154,SC2034 modules/nixos/services/moonlight-client/display-mode.sh", calls)
         self.assertIn("shellcheck:--shell=bash modules/nixos/services/moonlight-client/hdmi-audio.sh", calls)

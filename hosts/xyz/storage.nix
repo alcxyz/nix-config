@@ -322,7 +322,9 @@ in {
       ];
     };
 
-    systemd.services.forgejo-runner-docker = lib.mkIf forgejoDockerStorageEnabled {
+    # Without the runners there is no engine to attach this to. Its storage and
+    # the policy unit stay as they are: a change there would restart docker.service.
+    systemd.services.forgejo-runner-docker = lib.mkIf (forgejoDockerStorageEnabled && config.services.forgejo-actions-runner.enable) {
       after = [
         "zfs-mount.service"
         "zfs-import.target"

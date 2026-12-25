@@ -262,6 +262,45 @@ in
           machine.wait_until_succeeds(f"test ! -e {pause}/forgejo-actions-runner.service", timeout=15)
           assert machine.succeed("systemctl show -p InvocationID --value forgejo-actions-runner.service") != before
 
+      with subtest("the runner's first state directory moves while the runner is stopped"):
+          old, new = "/var/lib/forgejo", "/var/lib/forgejo-actions-runner"
+          unit = "forgejo-actions-runner.service"
+          migration = "forgejo-runner-state-migration.service"
+
+          def seed():
+              # As the module left it, with the runner that made it still running.
+              machine.succeed(f"install -d -m 0750 -o forgejo-runner -g forgejo-runner {old} {old}/runner")
+              machine.succeed(f"echo registered > {old}/runner/.runner; echo hold-fixture > {old}/runner/.runner-name")
+              machine.succeed(f"chown -R forgejo-runner:forgejo-runner {old}/runner")
+
+          machine.succeed(f"test -d {new} && test ! -e {old}")
+          seed()
+          # As a switch starts it: the running runner keeps its files.
+          before = machine.succeed(f"systemctl show -p InvocationID --value {unit}")
+          machine.succeed(f"systemctl start {migration}")
+          machine.succeed(f"test -f {old}/runner/.runner")
+          assert machine.succeed(f"systemctl show -p InvocationID --value {unit}") == before
+          # A restart moves them between the stop and the start.
+          machine.succeed(f"systemctl restart {unit}")
+          machine.succeed(f"systemctl is-active --quiet {unit}")
+          machine.succeed(f"grep -qx registered {new}/.runner && test ! -e {old}")
+          assert machine.succeed(f"stat -c %U:%G:%a {new}").strip() == "forgejo-runner:forgejo-runner:750"
+          assert machine.succeed(f"readlink /proc/$(systemctl show -p MainPID --value {unit})/cwd").strip() == new
+          # A crash restarts the runner past the same step.
+          seed()
+          machine.succeed(f"rm {new}/.runner {new}/.runner-name")
+          machine.succeed(f"systemctl kill -s KILL {unit}")
+          machine.wait_until_succeeds(f"test -f {new}/.runner && test ! -e {old} && systemctl is-active --quiet {unit}", timeout=60)
+          # With files in both, nothing moves and the runner does not start.
+          seed()
+          machine.fail(f"systemctl restart {unit}")
+          machine.succeed(f"test -f {old}/runner/.runner && test -f {new}/.runner")
+          assert machine.succeed(f"systemctl show -p ActiveState --value {unit}").strip() == "inactive"
+          assert machine.succeed(f"systemctl show -p ActiveState --value {migration}").strip() == "failed"
+          machine.succeed(f"rm -r {old}")
+          machine.succeed(f"systemctl start {unit}")
+          machine.succeed(f"systemctl is-active --quiet {unit}")
+
       with subtest("a pause ends with the unit, however it ends"):
           machine.succeed("mkdir -p /run/systemd/system/forgejo-actions-runner.service.d")
           machine.succeed("printf '[Service]\\nEnvironment=FIXTURE_CHANGE=3\\n' > /run/systemd/system/forgejo-actions-runner.service.d/fixture-kill.conf")

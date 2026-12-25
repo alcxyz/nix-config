@@ -107,6 +107,7 @@ jobs:
             "github:NixOS/nixpkgs/$revision#shellcheck" \
             "github:NixOS/nixpkgs/$revision#ripgrep" \
             "github:NixOS/nixpkgs/$revision#jq" \
+            "github:NixOS/nixpkgs/$revision#coreutils" \
             -c bash scripts/ci/check-development.sh "$BASE_SHA"
 
       - name: Require exact trusted local validation
