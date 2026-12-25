@@ -447,12 +447,10 @@ in {
 
   # Streaming ingress is scoped to trusted interfaces by the private host policy.
   networking.firewall.allowedTCPPorts = [
-    3774
     5201
   ];
 
   networking.firewall.allowedUDPPorts = [
-    3774
     5353
   ];
 }
