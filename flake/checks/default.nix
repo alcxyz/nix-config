@@ -413,7 +413,8 @@ in {
     in {
       failed = map (check: check.message) (lib.filter (check: !check.assertion) assertions);
       units = lib.filter (name: builtins.match "forgejobuilds|forgejo-(actions|nix-cache|podman-runner|podman-store|runner).*" name != null) units;
-      accounts = lib.filter (lib.hasPrefix "forgejo-") (lib.attrNames users.users);
+      # A host can also receive Forgejo's backup, whose accounts are not the runner's.
+      accounts = lib.filter (name: lib.hasPrefix "forgejo-" name && !lib.hasPrefix "forgejo-backup" name) (lib.attrNames users.users);
       changed =
         lib.filter (unit: systemd.units.${unit}.text or "" != on.systemd.units.${unit}.text or "") docker
         ++ lib.optional (lib.attrNames fileSystems != lib.attrNames on.fileSystems) "fileSystems";
