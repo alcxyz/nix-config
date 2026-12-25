@@ -28,6 +28,10 @@ let
     then []
     else hostK8sRole.extraFlags or [];
   firewallDropGuard = config.networking.firewall.enable && !config.networking.nftables.enable;
+  # The unit's ExecStart is `@program argv0`.
+  firewallStart = lib.removePrefix "@" (
+    lib.head (lib.splitString " " config.systemd.services.firewall.serviceConfig.ExecStart)
+  );
   peerIsIPv6 = peer: lib.hasInfix ":" peer;
   peerIsAddress = peer:
     builtins.match "[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+" peer
@@ -450,16 +454,25 @@ in {
     # reload that overlaps its sync can resurrect that jump and leave the node
     # dropping all ingress (2026-10-01, nux). Remove any jump that remains
     # while no reload is running.
+    #
+    # The same overlap can restore a snapshot from the middle of a reload: a
+    # half-built `nixos-fw` chain without its jump from INPUT, which filters
+    # nothing. The next reload then fails on a rule that is not there. The
+    # start script builds everything again and ends with the refusing rule and
+    # the jump, so either one missing means that it has to run.
     systemd.services.k3s-firewall-drop-guard = mkIf firewallDropGuard {
-      description = "Remove a stale firewall reload drop rule on k3s nodes";
+      description = "Repair the firewall after an interrupted reload on k3s nodes";
       serviceConfig = {
         Type = "oneshot";
         LogLevelMax = "notice";
       };
       path = [config.networking.firewall.package pkgs.systemd];
       script = ''
-        reloading() {
-          [[ "$(systemctl show -p ActiveState --value firewall.service)" == reloading ]]
+        state() { systemctl show -p ActiveState --value firewall.service; }
+        reloading() { [[ "$(state)" == reloading ]]; }
+        whole() {
+          $1 -w 5 -C INPUT -j nixos-fw 2>/dev/null &&
+            $1 -w 5 -C nixos-fw -j nixos-fw-log-refuse 2>/dev/null
         }
         reloading && exit 0
         for cmd in iptables ip6tables; do
@@ -468,11 +481,15 @@ in {
           while $cmd -w 5 -D INPUT -j nixos-drop 2>/dev/null; do :; done
           echo "<4>removed stale nixos-drop jump from $cmd INPUT"
         done
+        if ! { whole iptables${optionalString config.networking.enableIPv6 " && whole ip6tables"}; } && [[ "$(state)" == active ]]; then
+          echo "<4>the firewall is not whole, building it again"
+          ${firewallStart}
+        fi
       '';
     };
 
     systemd.timers.k3s-firewall-drop-guard = mkIf firewallDropGuard {
-      description = "Check for a stale firewall reload drop rule";
+      description = "Check for an interrupted firewall reload";
       wantedBy = ["timers.target"];
       timerConfig = {
         OnBootSec = "1m";
