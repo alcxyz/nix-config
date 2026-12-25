@@ -15,7 +15,7 @@
   # services.forgejo-actions-runner.enable = false in the host's
   # configuration. The runner contracts fail for any other host left off, and
   # for a host listed here whose runners are on again.
-  runnersAllowedOff = [];
+  runnersAllowedOff = ["nux"];
   runnersEnabled = host: host.config.services.forgejo-actions-runner.enable;
   withRunners = enable: host:
     if runnersEnabled host == enable

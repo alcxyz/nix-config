@@ -9,16 +9,19 @@ Forgejo Actions runners for the alcxyz repositories are configured in
 
 | Label | Served by | Use for |
 |-------|-----------|---------|
-| `forgejo-podman` | xyz (two slots), xev, nex, nux | The default shared pool for container jobs. |
-| `ci-fast` | xyz and xev (their pool runners, in the same slots as `forgejo-podman`) | Heavy jobs on a project you are iterating on. Never runs on nex or nux; the job waits instead. |
+| `forgejo-podman` | xyz (two slots), xev, nex | The default shared pool for container jobs. |
+| `ci-fast` | xyz and xev (their pool runners, in the same slots as `forgejo-podman`) | Heavy jobs on a project you are iterating on. Never runs on nex; the job waits instead. |
 | `forgejo-podman-large` | xyz only (its first pool slot, in the same slot as `forgejo-podman`, so one such job at a time) | Jobs whose throwaway data exceeds the other hosts' 8G RAM scratch, up to about 12.8G of xyz's shared 24G, such as the nix-packages Nix update jobs ([ADR-0108](adr/0108-ram-scratch-for-podman-ci-jobs.md)). Waits while xyz is held for a game or off. |
-| `forgejo-docker` | the Docker runners on xyz, xev, nex and nux | Jobs that need the Docker engine rather than Podman. Prefer `forgejo-podman`. |
+| `forgejo-docker` | the Docker runners on xyz, xev and nex | Jobs that need the Docker engine rather than Podman. Prefer `forgejo-podman`. |
 
 No other labels exist. The Docker aliases `forgejo-docker-primary`,
 `forgejo-docker-secondary`, `ubuntu-latest` and `docker`, the host-name labels
 and the Podman canary labels were retired
 ([#957](https://git.alc.xyz/alcxyz/nix-config/issues/957)); a job that asks for
 one waits forever, since Forgejo has no label fallback.
+
+nux's runners are off since 2026-12-25: its disk and memory are for its own
+services.
 
 To turn one host's runners off, set
 `services.forgejo-actions-runner.enable = false` in its configuration and list

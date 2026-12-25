@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-05-07, updated 2026-11-05 (the runner restart pauses runners until their jobs finish, per nix-packages ADR-0017), 2026-12-25 (the Docker runner's own state directory, and turning a host's runners off)
-**Amended:** 2026-10-31, fewer slots on xyz and xev, and the runner hold of [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) replaces the pressure guards; 2026-11-02, one `forgejo-docker` pool label and a 75% CPU ceiling on nux and nex; 2026-11-03, the Docker aliases and host-name labels retired; 2026-11-03, the dedicated `ci-fast` runners retired; 2026-11-03, runners named host-engine; 2026-11-05, a second pool slot on xyz as a trial ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-07, xyz keeps its second pool slot ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-08, one pool slot per host and higher memory limits for RAM job scratch ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027), [ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-10, a second pool slot and 64%/69% memory limits on xyz ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-11, xyz's slice is one budget shared with the nix-daemon ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, every runner host's memory limits shrink by the zram set aside for job volumes ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md))
+**Amended:** 2026-10-31, fewer slots on xyz and xev, and the runner hold of [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) replaces the pressure guards; 2026-11-02, one `forgejo-docker` pool label and a 75% CPU ceiling on nux and nex; 2026-11-03, the Docker aliases and host-name labels retired; 2026-11-03, the dedicated `ci-fast` runners retired; 2026-11-03, runners named host-engine; 2026-11-05, a second pool slot on xyz as a trial ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-07, xyz keeps its second pool slot ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-08, one pool slot per host and higher memory limits for RAM job scratch ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027), [ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-10, a second pool slot and 64%/69% memory limits on xyz ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-11, xyz's slice is one budget shared with the nix-daemon ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, every runner host's memory limits shrink by the zram set aside for job volumes ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-12-25, nux's runners off
 **History:** [replaced text](archive/0041-native-forgejo-actions-runners-history.md)
 **Applies to:** Forgejo Actions runner services, `hosts/xyz`, `hosts/xev`, `hosts/nux`, `hosts/nex`
 
@@ -39,7 +39,10 @@ The NixOS module:
 - bounds unused Docker build cache according to both filesystem pressure and
   cache recency
 
-Native Docker-capable runners run on `xyz`, `xev`, `nux`, and `nex`. Normal
+Native Docker-capable runners run on `xyz`, `xev`, `nux`, and `nex`. Those of
+`nux` are configured but turned off since 2026-12-25: its disk, memory and
+network position are for its own services, which no CI job should reach or
+crowd out. What this ADR says about `nux` holds for when they are on. Normal
 jobs use Docker-backed labels. No host-backed labels are exposed unless a
 current trusted infrastructure workflow needs one. Each of the four hosts runs
 its Docker runner against the dedicated rootless CI daemon of

@@ -113,8 +113,10 @@ in {
 
   services.netbird.managed.enable = true;
 
+  # Off, so that no CI job runs beside the host's own services or fills their
+  # disk (ADR-0041). The settings stay for when they are turned on again.
   services.forgejo-actions-runner = {
-    enable = true;
+    enable = false;
     package = pkgs.callPackage "${inputs.nix-packages}/pkgs/forgejo-runner-cancellation" {};
     # Hold the runners while the disk is low, and report a runner left off
     # (ADR-0106).
