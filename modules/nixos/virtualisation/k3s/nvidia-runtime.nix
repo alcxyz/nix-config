@@ -12,13 +12,6 @@
   ) "nvidia-container-runtime-hook";
   nvidiaCtk = lib.getExe' config.hardware.nvidia-container-toolkit.package "nvidia-ctk";
 in {
-  assertions = [
-    {
-      assertion = config.services.k3s.enable;
-      message = "The k3s NVIDIA runtime module requires services.k3s.enable";
-    }
-  ];
-
   hardware.nvidia-container-toolkit = {
     enable = true;
     # Kubernetes allocates devices by UUID. Keep the aggregate `all` entry for
@@ -51,7 +44,8 @@ in {
     path = "${nvidiaCtk}"
   '';
 
-  services.k3s.containerdConfigTemplate = ''
+  # Containers of the host use the toolkit too, so it stays without k3s.
+  services.k3s.containerdConfigTemplate = lib.mkIf config.services.k3s.enable ''
     {{ template "base" . }}
 
     [plugins.'io.containerd.cri.v1.runtime'.containerd.runtimes.'nvidia']
@@ -64,7 +58,7 @@ in {
   # the generator fail until the reboot that loads the new module (NVML version
   # mismatch), and a hard dependency would then keep k3s stopped, leave the node
   # NotReady and trigger the self-fence. Only GPU pods need the spec.
-  systemd.services.k3s = {
+  systemd.services.k3s = lib.mkIf config.services.k3s.enable {
     after = ["nvidia-container-toolkit-cdi-generator.service"];
     wants = ["nvidia-container-toolkit-cdi-generator.service"];
   };

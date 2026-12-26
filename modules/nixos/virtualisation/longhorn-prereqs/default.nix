@@ -50,6 +50,13 @@
     storageTargets;
 in {
   options.alc.longhornPrereqs = {
+    enable = lib.mkOption {
+      type = lib.types.bool;
+      default = config.k3s.enable;
+      defaultText = lib.literalExpression "config.k3s.enable";
+      description = "Prepare this k3s node for Longhorn. Without k3s nothing uses it, and the replicas on the disks need none of it.";
+    };
+
     storagePath = lib.mkOption {
       type = lib.types.str;
       default = "/var/lib/longhorn";
@@ -83,7 +90,7 @@ in {
     };
   };
 
-  config = {
+  config = lib.mkIf cfg.enable {
     boot.kernelModules = ["dm_crypt"];
 
     services.openiscsi = {
@@ -170,7 +177,7 @@ in {
 
     assertions = [
       {
-        assertion = config.k3s.enable or false;
+        assertion = config.k3s.enable;
         message = "Longhorn prerequisites should only be enabled on k3s nodes.";
       }
     ];

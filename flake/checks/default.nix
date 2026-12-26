@@ -34,6 +34,21 @@
   # on, so turning a host's runners off neither breaks nor hides a check.
   runnerHosts = lib.mapAttrs (_: withRunners true) configuredRunnerHosts;
 
+  # The k3s servers with the cluster on and off, whichever they are configured
+  # for, so that stopping it neither breaks nor hides a check.
+  withK3s = enable: host:
+    host.extendModules {
+      modules = [
+        {
+          k3s.enable = lib.mkForce enable;
+          k3s.stopped.enable = lib.mkForce (!enable);
+        }
+      ];
+    };
+  k3sServers = {inherit (self.nixosConfigurations) nex nux xev;};
+  k3sHosts = lib.mapAttrs (_: withK3s true) k3sServers;
+  stoppedK3sHosts = lib.mapAttrs (_: withK3s false) k3sServers;
+
   mkRepoCheck = name: nativeBuildInputs: command:
     pkgs.runCommand name {inherit nativeBuildInputs src;} ''
       cp -R "$src" source
@@ -162,6 +177,8 @@ in {
       pkgs.runCommand "k8s-api-vip-policy-contract-unsupported" {} ''
         touch "$out"
       '';
+
+  k3s-stopped-contract = import ./k3s-stopped.nix {inherit lib pkgs stoppedK3sHosts;};
 
   k8s-api-vip-readiness = import ./k8s-api-vip-readiness.nix {inherit pkgs;};
 
@@ -635,8 +652,8 @@ in {
       pkgs.runCommand "xyz-nix-daemon-memory-contract" {} ''
         touch "$out"
       '';
-  container-netns-contract = import ./container-netns.nix {inherit self lib pkgs;};
-  flannel-source-contract = import ./flannel-source.nix {inherit self lib pkgs;};
+  container-netns-contract = import ./container-netns.nix {inherit k3sHosts lib pkgs;};
+  flannel-source-contract = import ./flannel-source.nix {inherit k3sHosts lib pkgs;};
 
   game-window-geometry-contract = mkRepoCheck "game-window-geometry-contract" [pkgs.bash pkgs.jq pkgs.gawk pkgs.gnused pkgs.util-linux] ''
     bash scripts/checks/test-game-window-geometry-guard.sh
@@ -737,6 +754,7 @@ in {
   nix-deploy-inventory-contract = let
     config = pkgs.nix-deploy.deployConfig;
     expectedHosts = builtins.attrNames (import ../../inventory.nix).hosts;
+    expectedNodes = lib.filter (host: (inventory.hosts.${host}.k8sRole or null) != null) expectedHosts;
   in
     pkgs.runCommand "nix-deploy-inventory-contract" {
       nativeBuildInputs = [pkgs.jq pkgs.gnugrep];
@@ -744,8 +762,10 @@ in {
       jq -e --argjson hosts ${lib.escapeShellArg (builtins.toJSON expectedHosts)} \
         '.knownHosts == $hosts' ${config} >/dev/null
       # Every quorum member is a Kubernetes node, so nixfleet reboot gives it
-      # the node power gates rather than a plain reboot.
-      jq -e '(.kubernetesNodes | length) > 0 and ((.serialSystemHosts - .kubernetesNodes) == [])' ${config} >/dev/null
+      # the node power gates rather than a plain reboot. There is none while
+      # the cluster is stopped.
+      jq -e --argjson nodes ${lib.escapeShellArg (builtins.toJSON expectedNodes)} \
+        '.kubernetesNodes == $nodes and ((.serialSystemHosts - .kubernetesNodes) == [])' ${config} >/dev/null
       # The cluster is named, so the current kubectl context cannot pick it:
       # every kubectl call of the serial ready gate names the same context.
       jq -e '.kubernetesContext as $context | ($context | type) == "string" and $context != ""
@@ -924,7 +944,7 @@ in {
     import ./workspace-consumer.nix {inherit inputs pkgs;};
 
   k8s-api-vip-source-routing-contract = let
-    instance = self.nixosConfigurations.xev.config.services.keepalived.vrrpInstances.k8s_api;
+    instance = k3sHosts.xev.config.services.keepalived.vrrpInstances.k8s_api;
   in
     assert instance.virtualIps == [];
     assert lib.hasInfix "noprefixroute" instance.extraConfig;

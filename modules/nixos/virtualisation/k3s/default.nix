@@ -97,6 +97,8 @@ let
     text = builtins.readFile pkgs.k8s-node-reboot.networkAuditScript;
   };
 in {
+  imports = [./stopped.nix];
+
   # Define the NixOS options for this module
   options.k3s = {
     enable = mkOption {

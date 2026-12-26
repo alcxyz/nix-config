@@ -107,7 +107,8 @@ in {
     };
   };
 
-  config = mkIf cfg.enable {
+  # A stopped k3s has no API to give an address to.
+  config = mkIf (cfg.enable && !(config.k3s.stopped.enable or false)) {
     services.keepalived = {
       enable = true;
       openFirewall = true;

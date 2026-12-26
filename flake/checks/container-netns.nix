@@ -1,9 +1,8 @@
 {
-  self,
+  k3sHosts,
   lib,
   pkgs,
 }: let
-  k3sHosts = lib.filterAttrs (_: host: host.config.services.k3s.enable) self.nixosConfigurations;
   host = (builtins.head (builtins.attrValues k3sHosts)).config;
   prepare = host.systemd.services.container-netns-prepare;
   docker = host.systemd.services.docker;

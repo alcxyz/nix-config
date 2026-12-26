@@ -1,9 +1,8 @@
 {
-  self,
+  k3sHosts,
   lib,
   pkgs,
 }: let
-  hosts = lib.filterAttrs (_: host: host.config.services.k3s.enable) self.nixosConfigurations;
   valid = host: let
     c = host.config;
   in
@@ -15,7 +14,7 @@
     && builtins.elem "--node-ip=${c.k3s.nodeIp}" c.services.k3s.extraFlags
     && builtins.elem "--flannel-iface=${c.k3s.nodeInterface}" c.services.k3s.extraFlags;
 in
-  assert lib.all valid (builtins.attrValues hosts);
+  assert lib.all valid (builtins.attrValues k3sHosts);
     pkgs.runCommand "flannel-source-contract" {} ''
       touch "$out"
     ''

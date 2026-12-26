@@ -102,6 +102,7 @@ reused. The root `.ignore` hides the archive from `rg` and `fd`; use `rg -u` or
 | [ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md) | Keep Podman CI job scratch and volumes in RAM, images on disk | Accepted | Forgejo runners, Podman, xyz, xev, nex, nux |
 | [ADR-0109](0109-shared-read-only-nix-store-for-podman-ci-jobs.md) | Give Podman CI jobs a shared, read-only Nix store per host | Accepted | Forgejo runners, Podman, Nix workflows, xyz, xev, nex, nux |
 | [ADR-0110](0110-package-pins-in-one-table.md) | Keep package pins in one table | Accepted | `flake/pins.nix`, `flake/pkgs.nix` |
+| [ADR-0111](0111-stop-k3s-on-a-host-that-keeps-its-data.md) | Stop k3s on a host that keeps its data | Accepted | k3s, Longhorn, packet filter |
 
 The [original Kubernetes node lifecycle URL](0036-k8s-node-power-lifecycle.md)
 is retained as a compatibility pointer to ADR-0068. ADR-0036 identifies the
