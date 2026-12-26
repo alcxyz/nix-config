@@ -46,7 +46,7 @@
   # panic or a userspace hang (tested); it did not end any real freeze, see
   # below. A detected lockup panics so its log reaches nex before the reboot.
   # The kubelet also sets kernel.panic to 10; set it from boot so a panic
-  # reboots while k3s is down or fenced.
+  # reboots without k3s.
   systemd.settings.Manager.RuntimeWatchdogSec = "1min";
   boot.kernel.sysctl = {
     "kernel.panic" = 10;
@@ -156,8 +156,10 @@
     "https://*"
   ];
 
+  # The cluster is stopped and its data kept (ADR-0111).
   k3s = {
-    enable = true;
+    enable = false;
+    stopped.enable = true;
     nodeIp = "192.168.1.13";
     nodeInterface = "enp10s0";
     serverAddr = "https://k8s-api.local:6443";

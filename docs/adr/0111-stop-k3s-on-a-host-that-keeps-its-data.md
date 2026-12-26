@@ -60,6 +60,9 @@ To start the cluster again, set `k3s.selfFence.enable = false` on every server
 first. A member that waits longer than about 150 seconds for a majority would
 otherwise reboot itself. Turn the agent on again once all members are ready.
 
+nux, nex and xev are in this state since 2026-12-26. The LAN cache for container
+images ran in the cluster, so the CI runners pull from Docker Hub directly.
+
 ## Consequences
 
 - Stopping the cluster needs no reboot of a host that serves something else.

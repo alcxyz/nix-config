@@ -3,6 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-07-12, amended 2026-11-03 (nixfleet's Go command replaces the Bash helpers, nix-packages#552)
 **History:** [replaced text](archive/0068-k8s-node-power-lifecycle-history.md)
+**On hold:** since 2026-12-26 k3s is stopped on all three servers and its data kept ([ADR-0111](0111-stop-k3s-on-a-host-that-keeps-its-data.md)). This decision applies again when it is started
 **Applies to:** k3s nodes; `kreboot`, `koff` and `kon` (nix-packages `k8s-node-reboot`), which run nixfleet's `k8s-node-power reboot|off|on`; `nixfleet off|on`; and `nixfleet reboot` for nodes (nix-packages ADR-0010)
 
 This decision was originally published as ADR-0036. It was renumbered to

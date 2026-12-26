@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-04, updated 2026-11-03 (the heartbeat baseline when the stop has no API-server time, per nix-packages#552)
+**On hold:** since 2026-12-26 k3s is stopped on all three servers and its data kept ([ADR-0111](0111-stop-k3s-on-a-host-that-keeps-its-data.md)). This decision applies again when it is started
 **Applies to:** `modules/nixos/virtualisation/k3s/` (`node-self-fence`), `kreboot`, `koff`, `kon` (nix-packages `k8s-node-reboot`), ADR-0068, gitops ADR-058
 
 ## Context

@@ -4,6 +4,7 @@
 **Date:** 2026-05-12
 **Amended:** 2026-11-03 (functional readiness, per the [accepted answer](https://git.alc.xyz/alcxyz/nix-config/issues/753#issuecomment-33770))
 **History:** [replaced text](archive/0047-k8s-api-vip-history.md)
+**On hold:** since 2026-12-26 k3s is stopped on all three servers and its data kept ([ADR-0111](0111-stop-k3s-on-a-host-that-keeps-its-data.md)). This decision applies again when it is started
 **Applies to:** Kubernetes API availability, k3s servers, and client configuration
 
 ## Context

@@ -50,8 +50,10 @@
 
   alc.distributedBuildClient.enable = true;
 
+  # The cluster is stopped and its data kept (ADR-0111).
   k3s = {
-    enable = true;
+    enable = false;
+    stopped.enable = true;
     nodeIp = "192.168.1.16";
     nodeInterface = "eno1";
     serverAddr = "https://k8s-api.local:6443";

@@ -77,8 +77,10 @@ in {
     alert.enable = true;
   };
 
+  # The cluster is stopped and its data kept (ADR-0111).
   k3s = {
-    enable = true;
+    enable = false;
+    stopped.enable = true;
     nodeIp = "192.168.1.15";
     nodeInterface = "eno1";
     # nex is the retained authoritative member during nux root replacement.

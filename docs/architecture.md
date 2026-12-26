@@ -21,6 +21,11 @@ workloads ([ADR-0017](adr/0017-k3s-cluster-topology.md)). The two DNS Pis
 resolve names for the whole network outside the cluster, so they are never
 down together.
 
+**k3s is stopped since 2026-12-26** and its data kept
+([ADR-0111](adr/0111-stop-k3s-on-a-host-that-keeps-its-data.md)). The three
+servers go on with services of their own. What this page says about the cluster
+and its serial group holds again when it is started.
+
 ```mermaid
 flowchart LR
   subgraph operators["Operator machines (source workspace)"]

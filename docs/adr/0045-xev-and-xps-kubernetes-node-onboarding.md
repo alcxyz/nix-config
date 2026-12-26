@@ -4,6 +4,7 @@
 **Date:** 2026-05-11
 **Amended:** 2026-10-28
 **History:** [replaced text](archive/0045-xev-and-xps-kubernetes-node-onboarding-history.md)
+**On hold:** since 2026-12-26 k3s is stopped on all three servers and its data kept ([ADR-0111](0111-stop-k3s-on-a-host-that-keeps-its-data.md)). This decision applies again when it is started
 **Applies to:** host inventory, Kubernetes roles, storage eligibility, and runner capacity
 
 ## Context

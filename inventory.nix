@@ -104,7 +104,7 @@
       system = "x86_64-linux";
       platform = "nixos";
       role = "nuc";
-      k8sRole = "server-worker";
+      k8sRole = null;
       sshHostname = "192.168.1.15";
       configuration = ./hosts/nux/configuration.nix;
       osIcon = "";
@@ -114,7 +114,7 @@
       system = "x86_64-linux";
       platform = "nixos";
       role = "nuc";
-      k8sRole = "server-worker";
+      k8sRole = null;
       sshHostname = "192.168.1.16";
       configuration = ./hosts/nex/configuration.nix;
       osIcon = "";
@@ -124,7 +124,7 @@
       system = "x86_64-linux";
       platform = "nixos";
       role = "k8s-worker";
-      k8sRole = "server-worker";
+      k8sRole = null;
       sshHostname = "192.168.1.13";
       configuration = ./hosts/xev/configuration.nix;
       osIcon = "";

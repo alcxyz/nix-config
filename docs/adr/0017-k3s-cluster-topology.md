@@ -4,6 +4,7 @@
 **Date:** 2026-04-26, updated 2026-11-02 (deployment contract, per [checklist](https://git.alc.xyz/alcxyz/nix-config/issues/753))
 **Amended:** 2026-10-28
 **History:** [replaced text](archive/0017-k3s-cluster-topology-history.md)
+**On hold:** since 2026-12-26 k3s is stopped on all three servers and its data kept ([ADR-0111](0111-stop-k3s-on-a-host-that-keeps-its-data.md)). This decision applies again when it is started
 **Applies to:** stable k3s servers, workstation agents, independent network services
 
 ## Context
