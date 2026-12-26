@@ -221,7 +221,7 @@ entry into one persistent cooperative lobby that XPS shares with the TV
 appliances, and publishes `Browser (Individual)` as an opt-in isolated
 session; both run Brave Origin. The protected coordinator exposes Wolf UI,
 whose protected profile offers isolated Brave and Zen homes for private use;
-the Kubernetes private browser runs Brave Origin in its Brave entry. Each
+the protected browser runs Brave Origin in its Brave entry. Each
 isolated launch creates a disposable application container and virtual
 display. A client disconnect leaves the container resumable for 30 minutes;
 its owning coordinator removes it after that idle deadline while retaining the
@@ -272,8 +272,7 @@ local client pauses the remote application instead of destroying it.
 Steam, the public browser, and the protected Wolf selector use independent Moonlight
 processes on workspaces 1, 2, and 3 respectively. The public browser and the
 protected selector also use separate Wolf coordinators, state trees, runtime
-sockets, ports and cleanup scopes; the public coordinator runs under an
-external Kubernetes supervisor on XEV. They can remain open and
+sockets, ports and cleanup scopes; both run as native services on XEV. They can remain open and
 be switched with the ordinary workspace shortcuts; launching, restarting, or
 recovering one browser coordinator does not stop the other. Background clients
 mute their audio and do not retain controller input, but continue decoding and
@@ -296,9 +295,8 @@ browser lobby becomes empty. Reconnecting cancels the deadline; expiry stops
 and removes the abandoned remote application container. Other applications
 retain Hyprland's ordinary focused-window close behavior.
 
-XEV also guards the protected Wolf coordinator against the rarer case where it
-remains reachable after its CUDA/GStreamer video path has failed; the public
-coordinator's recovery belongs to its external supervisor. The watchdog
+XEV also guards each Wolf coordinator against the rarer case where it remains
+reachable after its CUDA/GStreamer video path has failed. Its watchdog
 recognizes only the known fatal buffer-map or streaming-thread signatures,
 waits until its own coordinator reports no active sessions, and reconstructs
 only that coordinator and its disposable runner containers. If a coordinator

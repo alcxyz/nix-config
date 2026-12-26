@@ -4,7 +4,7 @@
 
 **Date:** 2026-07-20
 
-**Amended:** 2026-10-28
+**Amended:** 2026-12-26
 
 **History:** [replaced text](archive/0056-containerized-remote-browser-streaming-history.md)
 
@@ -36,8 +36,8 @@ identities. They have separate state, pairings, catalogs, lifecycle, and
 recovery boundaries. The public identity exposes only its reviewed cooperative
 application; protected applications remain behind the protected coordinator's
 private policy. A failure or restart in one coordinator must not stop sessions
-owned by the other. Both coordinators run as independent Kubernetes singletons
-on one qualified GPU worker; their placement, volumes and Services are set by
+owned by the other. Both coordinators run as independent native services of
+one qualified GPU host; their placement, state and ports are set by
 [ADR-0061](0061-retire-xyz-k3s-agent.md).
 
 Clients choose their connection class explicitly. Fixed clients use a local
@@ -65,8 +65,8 @@ remaining responsive.
 
 Nix owns the pinned browser inputs, build contexts, and runtime behavior.
 Trusted Forgejo CI builds and publishes immutable registry artifacts, verifies
-registry read-back, and makes those exact references available to host and
-GitOps consumers. Consumers use immutable references and do not rebuild images
+registry read-back, and makes those exact references available to the hosts
+that consume them. Consumers use immutable references and do not rebuild images
 at startup. This follows
 [GitOps ADR-052](https://git.alc.xyz/alcxyz/gitops/src/branch/dev/docs/adr/ADR-052-registry-backed-runtime-images.md);
 [nix-config issue #372](https://git.alc.xyz/alcxyz/nix-config/issues/372)
@@ -97,7 +97,7 @@ boundary. Browser startup, cleanup, or failure must not mutate it.
 - Verify client teardown completes when optional desktop-shell IPC is
   unavailable.
 - Verify immutable artifact publication, read-back, and exact consumption by
-  both host and GitOps definitions.
+  the host definitions.
 - Keep any unqualified hardware, input, client, or runtime combination pending;
   artifact adoption alone does not qualify end-to-end streaming.
 

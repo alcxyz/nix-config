@@ -4,15 +4,15 @@
 
 **Date:** 2026-08-26
 
-**Amended:** 2026-10-28
+**Amended:** 2026-12-26
 
 **History:** [replaced text](archive/0061-retire-xyz-k3s-agent-history.md)
 
 **Supersedes:** [ADR-0057](archive/0057-kubernetes-managed-protected-browser-mobility.md)
 (two-worker Wolf browser placement with `xyz` as preferred worker and fallback)
 
-**Applies to:** `hosts/xyz`, `hosts/xev`, k3s worker topology, public and
-protected browser placement, and cluster storage workloads
+**Applies to:** `hosts/xyz`, `hosts/xev`, public and protected browser
+placement
 
 ## Context
 
@@ -31,73 +31,41 @@ topology, and removal or recovery procedures are private in accordance with
 
 ## Decision
 
-Retire `xyz` from k3s. Run the browser workloads on one explicitly qualified
-stable GPU worker, `xev`, accepting that worker as a single availability
-boundary. Remove workstation eligibility from cluster system workloads and
-remove the placement automation that existed only to support fallback to
-`xyz`.
+Retire `xyz` from k3s. Run the browsers on one explicitly qualified GPU host,
+`xev`, accepting that host as a single availability boundary. The home cluster
+itself was stopped on 2026-12-26
+([ADR-0111](0111-stop-k3s-on-a-host-that-keeps-its-data.md)).
 
 ### Browser placement on xev
 
-Run the public and private (protected) Wolf coordinators as independent
-Kubernetes singletons pinned to `xev`, the only node carrying the
-protected-browser worker label. Each keeps its separate identity, namespace,
-Service, Longhorn RWO volume, backup identity, and trust boundary, as
-[ADR-0056](0056-containerized-remote-browser-streaming.md) requires. Each is a
-one-replica Deployment with a `Recreate` rollout, so two coordinators never run
-against the same state, and rollback selects one authoritative copy rather than
-merging two writable browser trees.
+Run the public and protected Wolf coordinators as two native services of `xev`,
+`docker-wolf.service` and `docker-wolf-protected.service`, from
+`services.wolf-streaming` with `protectedProfile.isolateBackend = true`. Each
+keeps its own identity, state directory, runtime directory, Moonlight ports and
+pairings, as [ADR-0056](0056-containerized-remote-browser-streaming.md)
+requires. The public one has Moonlight's standard ports, and the protected one
+the same moved by `portOffset`.
 
-Each coordinator is exposed through its own LAN `LoadBalancer` Service. A
-stable VIP follows the ready singleton endpoint, and private DNS gives that VIP
-a durable client name; clients do not carry worker addresses.
+Clients reach both at `xev`'s own address. The six ports of each coordinator
+lie in the kernel's ephemeral range, so the module reserves them.
 
-`xev` advertises two time-sliced GPU shares on its one physical GPU. Each
-coordinator requests one share, and requests larger than one are rejected. A
-third Kubernetes GPU workload is not admitted without a new capacity decision.
-Time-slicing is scheduler overcommit, not partitioning: it does not isolate
-VRAM, faults, or performance, so concurrent sessions may degrade one another.
-Protected Wolf has the higher scheduling priority if the shares are exhausted.
+The definition of the protected profile is private. Without it the host runs
+only the public browser.
 
-There is no alternate Wolf worker, placement controller, worker qualification
-DaemonSet, or automatic failover or failback. Loss of `xev` makes both
-browsers unavailable until it returns. Longhorn replication (three replicas on
-the stable storage nodes) and recurring off-volume backups protect their
-persistent state; replication is not a backup.
+Both coordinators share one physical GPU without partitioning. A
+deployment that only changes a coordinator's own definition does not restart
+it; the change applies on its next start. One that restarts Docker ends both,
+with the sessions on them.
 
-Each coordinator has one expandable Longhorn RWO volume for its Wolf
-configuration, pairings, and browser homes: 10 GiB for the protected
-coordinator and 5 GiB for the public one. Container images and build caches
-stay outside both volumes. Expand a filesystem before sustained usage exceeds
-roughly 70 to 75 percent.
+There is no other Wolf host, no failover and no failback. Loss of `xev` makes
+both browsers unavailable until it returns.
 
-Wolf keeps its node-local Docker runner: each supervisor starts its coordinator
-and browser containers through `xev`'s Docker API. This broad capability is an
-explicit trusted-host boundary:
+A coordinator starts its browser containers through `xev`'s Docker API. The
+Docker socket and host devices are never exposed through a network service, and
+a coordinator's start removes only its own known runner containers.
 
-- only the public-browser and private-browser namespaces may run their
-  respective supervisors;
-- the workload is restricted to declared protected-browser workers, now `xev`;
-- the Docker socket and host devices are never exposed through a network
-  service;
-- the supervisor removes only its known coordinator and runner containers; and
-- a later native runner may supersede this boundary in a separate ADR.
-
-Wolf passes browser home directories to sibling Docker containers as host bind
-mounts, so a versioned launcher resolves the volume mount belonging to its own
-Pod and passes that node-visible path as Wolf's host application-state folder.
-It derives the path from the Pod identity and mounted volume, validates that it
-resolves to the expected Longhorn filesystem, and fails closed instead of
-falling back to node-local state. GitOps does not embed a transient kubelet
-mount path.
-
-`xev` prepares the pinned Wolf and browser images, separate public and
-protected runtime roots, NVIDIA CDI support, virtual-input devices, and both
-isolated Moonlight port sets (`hosts/xev/configuration.nix`,
-`modules/nixos/services/wolf-streaming/default.nix`,
-`modules/nixos/services/wolf-streaming/worker-runtime.nix` and
-`modules/nixos/virtualisation/k3s/nvidia-runtime.nix`). Worker preparation does
-not start either coordinator outside its Kubernetes supervisor.
+Persistent browser homes and pairings lie on that host, no longer on replicated
+storage. How they are backed up is part of the private operational record.
 
 ### Artifacts and backups
 
@@ -110,9 +78,8 @@ them. Issue #372 records completed registry adoption through the producer and
 consumer changes, including
 [PR #377](https://git.alc.xyz/alcxyz/nix-config/pulls/377).
 
-Host-native backup responsibilities remain independent of Kubernetes
-membership. Their concrete storage and recovery design belongs in the private
-operational record.
+Host-native backup responsibilities remain independent of the cluster. Their
+concrete storage and recovery design belongs in the private operational record.
 
 ## Acceptance Contract
 
@@ -131,15 +98,11 @@ qualification.
 
 ## Consequences
 
-- Interactive workstation restarts and load no longer affect Kubernetes.
-- Cluster workloads can no longer execute on `xyz`.
-- Loss or maintenance of `xev`, the sole qualified GPU worker, interrupts both
-  browser services until it returns or another worker is deliberately
-  qualified.
-- Both coordinators share one physical GPU, so one browser session or a
-  host-native GPU workload can degrade the other.
-- Browser persistence and host-native backups remain separate from worker
-  membership.
+- Restarts and load on the workstation no longer affect the browsers.
+- Loss or maintenance of `xev` interrupts both browser services until it
+  returns or another host is deliberately qualified.
+- Both coordinators share one physical GPU, so one browser session or another
+  GPU workload can degrade the other.
 - Artifact distribution follows the registry contract; its recorded acceptance
   does not imply new end-to-end streaming qualification.
 

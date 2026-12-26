@@ -144,3 +144,23 @@ immutable images consumed by hosts and GitOps.
   and input devices.
 - Registry adoption makes the build and deployment artifact reviewable across
   producer and consumers; it does not by itself prove streaming behavior.
+
+---
+
+**Replaced on 2026-12-26**, when the browsers became native services of `xev`
+again.
+
+Decision:
+
+> Both coordinators run as independent Kubernetes singletons
+> on one qualified GPU worker; their placement, volumes and Services are set by
+> [ADR-0061](../0061-retire-xyz-k3s-agent.md).
+
+> Trusted Forgejo CI builds and publishes immutable registry artifacts, verifies
+> registry read-back, and makes those exact references available to host and
+> GitOps consumers. Consumers use
+
+Acceptance contract:
+
+- Verify immutable artifact publication, read-back, and exact consumption by
+  both host and GitOps definitions.

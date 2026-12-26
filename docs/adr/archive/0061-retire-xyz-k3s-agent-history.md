@@ -90,3 +90,99 @@ A future fallback should be introduced as an explicitly supported worker.
 
 Rejected for the current topology. Browser availability does not justify making
 an interactive workstation part of the cluster failure and maintenance domain.
+
+---
+
+**Replaced on 2026-12-26**, when the home cluster was stopped and the browsers
+became native services of `xev` again.
+
+**Applies to:** `hosts/xyz`, `hosts/xev`, k3s worker topology, public and
+protected browser placement, and cluster storage workloads
+
+### Decision
+
+Retire `xyz` from k3s. Run the browser workloads on one explicitly qualified
+stable GPU worker, `xev`, accepting that worker as a single availability
+boundary. Remove workstation eligibility from cluster system workloads and
+remove the placement automation that existed only to support fallback to
+`xyz`.
+
+#### Browser placement on xev
+
+Run the public and private (protected) Wolf coordinators as independent
+Kubernetes singletons pinned to `xev`, the only node carrying the
+protected-browser worker label. Each keeps its separate identity, namespace,
+Service, Longhorn RWO volume, backup identity, and trust boundary, as
+[ADR-0056](../0056-containerized-remote-browser-streaming.md) requires. Each is a
+one-replica Deployment with a `Recreate` rollout, so two coordinators never run
+against the same state, and rollback selects one authoritative copy rather than
+merging two writable browser trees.
+
+Each coordinator is exposed through its own LAN `LoadBalancer` Service. A
+stable VIP follows the ready singleton endpoint, and private DNS gives that VIP
+a durable client name; clients do not carry worker addresses.
+
+`xev` advertises two time-sliced GPU shares on its one physical GPU. Each
+coordinator requests one share, and requests larger than one are rejected. A
+third Kubernetes GPU workload is not admitted without a new capacity decision.
+Time-slicing is scheduler overcommit, not partitioning: it does not isolate
+VRAM, faults, or performance, so concurrent sessions may degrade one another.
+Protected Wolf has the higher scheduling priority if the shares are exhausted.
+
+There is no alternate Wolf worker, placement controller, worker qualification
+DaemonSet, or automatic failover or failback. Loss of `xev` makes both
+browsers unavailable until it returns. Longhorn replication (three replicas on
+the stable storage nodes) and recurring off-volume backups protect their
+persistent state; replication is not a backup.
+
+Each coordinator has one expandable Longhorn RWO volume for its Wolf
+configuration, pairings, and browser homes: 10 GiB for the protected
+coordinator and 5 GiB for the public one. Container images and build caches
+stay outside both volumes. Expand a filesystem before sustained usage exceeds
+roughly 70 to 75 percent.
+
+Wolf keeps its node-local Docker runner: each supervisor starts its coordinator
+and browser containers through `xev`'s Docker API. This broad capability is an
+explicit trusted-host boundary:
+
+- only the public-browser and private-browser namespaces may run their
+  respective supervisors;
+- the workload is restricted to declared protected-browser workers, now `xev`;
+- the Docker socket and host devices are never exposed through a network
+  service;
+- the supervisor removes only its known coordinator and runner containers; and
+- a later native runner may supersede this boundary in a separate ADR.
+
+Wolf passes browser home directories to sibling Docker containers as host bind
+mounts, so a versioned launcher resolves the volume mount belonging to its own
+Pod and passes that node-visible path as Wolf's host application-state folder.
+It derives the path from the Pod identity and mounted volume, validates that it
+resolves to the expected Longhorn filesystem, and fails closed instead of
+falling back to node-local state. GitOps does not embed a transient kubelet
+mount path.
+
+`xev` prepares the pinned Wolf and browser images, separate public and
+protected runtime roots, NVIDIA CDI support, virtual-input devices, and both
+isolated Moonlight port sets (`hosts/xev/configuration.nix`,
+`modules/nixos/services/wolf-streaming/default.nix`,
+`modules/nixos/services/wolf-streaming/worker-runtime.nix` and
+`modules/nixos/virtualisation/k3s/nvidia-runtime.nix`). Worker preparation does
+not start either coordinator outside its Kubernetes supervisor.
+
+### Backups
+
+Host-native backup responsibilities remain independent of Kubernetes
+membership. Their concrete storage and recovery design belongs in the private
+operational record.
+
+### Consequences
+
+- Interactive workstation restarts and load no longer affect Kubernetes.
+- Cluster workloads can no longer execute on `xyz`.
+- Loss or maintenance of `xev`, the sole qualified GPU worker, interrupts both
+  browser services until it returns or another worker is deliberately
+  qualified.
+- Both coordinators share one physical GPU, so one browser session or a
+  host-native GPU workload can degrade the other.
+- Browser persistence and host-native backups remain separate from worker
+  membership.

@@ -1,4 +1,5 @@
 import json
+import os
 import socket
 import sys
 
@@ -22,7 +23,8 @@ def request(method, path, payload=None):
     wire = ("\r\n".join(headers) + "\r\n\r\n").encode() + body
 
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-        connection.connect("/run/wolf-streaming/runtime/wolf.sock")
+        # Each coordinator's container has its own runtime directory.
+        connection.connect(os.environ["XDG_RUNTIME_DIR"] + "/wolf.sock")
         connection.sendall(wire)
         response = bytearray()
         while chunk := connection.recv(65536):

@@ -132,6 +132,7 @@ in {
       type = lib.types.nonEmptyListOf (
         lib.types.enum [
           "no"
+          "ru"
           "us"
         ]
       );

@@ -93,8 +93,7 @@
       # Brave without Leo, Rewards, Wallet and VPN. It keeps Brave's profile
       # layout under BraveSoftware/Brave-Origin in the same application home.
       # Host modules select it through browserImages.public.image or the
-      # Brave app slot (browserImages.brave.image), and the Kubernetes private
-      # browser by reference. It ships KDE Connect for the cooperative public
+      # Brave app slot (browserImages.brave.image). It ships KDE Connect for the cooperative public
       # browser; the session starts KDE Connect only when the app enables it.
       enable = browserCfg.braveOrigin.enable or false;
       name = "brave-origin";

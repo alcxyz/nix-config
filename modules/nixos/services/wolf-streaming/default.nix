@@ -18,6 +18,9 @@
   protectedRuntimeDirectory = "/run/wolf-streaming/protected/runtime";
   protectedStateDirectory = cfg.protectedProfile.stateDirectory;
   protectedPort = standard: standard + cfg.protectedProfile.portOffset;
+  withProtectedPorts = ports: ports ++ lib.optionals isolatedProtectedBackend (map protectedPort ports);
+  wolfTCPPorts = withProtectedPorts [47984 47989 48010];
+  wolfUDPPorts = withProtectedPorts [47999 48100 48200];
   imageAssembly = import ./images.nix {
     inherit lib pkgs browserCfg;
   };
@@ -388,13 +391,10 @@ in {
           "docker.service"
           "nvidia-container-toolkit-cdi-generator.service"
         ]
-        ++ lib.optional isolatedProtectedBackend "wolf-protected-state-migration.service"
         ++ lib.optional (cfg.protectedProfile.definitionFile != null) "sops-install-secrets.service";
-      requires =
-        [
-          "docker.service"
-        ]
-        ++ lib.optional isolatedProtectedBackend "wolf-protected-state-migration.service";
+      requires = [
+        "docker.service"
+      ];
       serviceConfig.LoadCredential = lib.mkIf (cfg.protectedProfile.definitionFile != null) [
         "wolf-protected-profile:${cfg.protectedProfile.definitionFile}"
       ];
@@ -412,9 +412,8 @@ in {
             ${lib.escapeShellArg managedMoonlightAppsFile}
 
           ${lib.optionalString isolatedProtectedBackend ''
-            # The independent coordinator now owns this profile. Remove its
-            # stale catalog entry from the public coordinator only after the
-            # one-time state fork has completed.
+            # The independent coordinator owns this profile, so the public
+            # one must not list it.
             ${lib.getExe removeWolfProtectedProfile} \
               ${lib.escapeShellArg "${cfg.stateDirectory}/cfg/config.toml"} \
               "$CREDENTIALS_DIRECTORY/wolf-protected-profile"
@@ -447,40 +446,15 @@ in {
         };
       };
 
-    systemd.services.wolf-protected-state-migration = lib.mkIf isolatedProtectedBackend {
-      description = "Fork persistent Wolf state for the protected coordinator";
-      before = [
-        "docker-wolf.service"
-        "docker-wolf-protected.service"
-      ];
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-      };
-      script = ''
-        # Preserve pairing, protected browser homes, and profile identity on
-        # the first split. The state trees diverge permanently after this copy.
-        if [ ! -e ${lib.escapeShellArg "${protectedStateDirectory}/cfg/config.toml"} ] \
-          && [ -e ${lib.escapeShellArg "${cfg.stateDirectory}/cfg/config.toml"} ]; then
-          cp -a ${lib.escapeShellArg "${cfg.stateDirectory}/."} \
-            ${lib.escapeShellArg "${protectedStateDirectory}/"}
-          find ${lib.escapeShellArg protectedStateDirectory} \
-            -name .nixbox-browser-session.lock -delete
-        fi
-      '';
-    };
-
     systemd.services.docker-wolf-protected = lib.mkIf isolatedProtectedBackend {
       restartIfChanged = false;
       after = [
         "docker.service"
         "nvidia-container-toolkit-cdi-generator.service"
         "sops-install-secrets.service"
-        "wolf-protected-state-migration.service"
       ];
       requires = [
         "docker.service"
-        "wolf-protected-state-migration.service"
       ];
       serviceConfig.LoadCredential = [
         "wolf-protected-profile:${cfg.protectedProfile.definitionFile}"
@@ -540,30 +514,15 @@ in {
     };
 
     networking.firewall = lib.mkIf cfg.openFirewall {
-      allowedTCPPorts =
-        [
-          47984
-          47989
-          48010
-        ]
-        ++ lib.optional browserCfg.public.kdeConnect.enable 1716
-        ++ lib.optionals isolatedProtectedBackend [
-          (protectedPort 47984)
-          (protectedPort 47989)
-          (protectedPort 48010)
-        ];
-      allowedUDPPorts =
-        [
-          47999
-          48100
-          48200
-        ]
-        ++ lib.optional browserCfg.public.kdeConnect.enable 1716
-        ++ lib.optionals isolatedProtectedBackend [
-          (protectedPort 47999)
-          (protectedPort 48100)
-          (protectedPort 48200)
-        ];
+      allowedTCPPorts = wolfTCPPorts ++ lib.optional browserCfg.public.kdeConnect.enable 1716;
+      allowedUDPPorts = wolfUDPPorts ++ lib.optional browserCfg.public.kdeConnect.enable 1716;
     };
+
+    # The ports lie in the kernel's ephemeral range (32768-60999). An outgoing
+    # connection that draws one as its source port blocks Wolf's bind for as
+    # long as it lives: on 2026-11-10 one took 48984, and the protected
+    # browser failed with "bind: Address already in use" until it closed.
+    boot.kernel.sysctl."net.ipv4.ip_local_reserved_ports" =
+      lib.concatMapStringsSep "," toString (wolfTCPPorts ++ wolfUDPPorts);
   };
 }

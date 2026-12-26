@@ -25,5 +25,4 @@ for layouts in [["no", "us"], ["us", "no", "de"], ["us"]]:
         "@runUid@": "1234",
         "@presentationHelper@": "/nix/store/fixture-presentation.py",
     })
-check("worker-stream-layout.sh.in", {"@runtimeRoot@": "/run/fixture-worker"})
-print("Wolf shell templates: 4 syntax/lint fixtures passed")
+print("Wolf shell templates: 3 syntax/lint fixtures passed")

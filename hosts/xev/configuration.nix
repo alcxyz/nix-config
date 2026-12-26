@@ -22,7 +22,6 @@
     "${configDir}/modules/nixos/services/pressure-recorder/default.nix"
     "${configDir}/modules/nixos/services/smart-report/default.nix"
     "${configDir}/modules/nixos/services/wolf-streaming/default.nix"
-    "${configDir}/modules/nixos/services/wolf-streaming/worker-runtime.nix"
     "${configDir}/modules/nixos/hardware/nvidia.nix"
     "${configDir}/modules/nixos/hardware/zfs-latest-kernel.nix"
     "${configDir}/modules/nixos/virtualisation/k3s/default.nix"
@@ -109,8 +108,9 @@
   services.wolf-streaming = {
     enable = true;
     image = "git.alc.xyz/alcxyz/wolf:dev-20260911t113536z-71617994ca93@sha256:88e3004e58b17c27f152914eec0d48a0650bb60c63c238846ebd01e27d47e43f";
-    publicCoordinator = "external";
-    publicRuntimeDirectory = "/run/nixbox-public-browser-worker/runtime";
+    # The definition of the protected profile is private. Without it only the
+    # public browser runs.
+    protectedProfile.isolateBackend = true;
     sessionIdleTimeoutSeconds = 30 * 60;
     pipelineWatchdog.enable = true;
     vramWatchdog.enable = true;
@@ -120,6 +120,7 @@
     ];
     browserImages = {
       enable = true;
+      keyboardLayouts = ["no" "us" "ru"];
       # Brave Origin replaced Helium as the shared public browser (#628).
       public = {
         enable = true;
@@ -129,8 +130,8 @@
         pi3Compatibility = true;
         kdeConnect.enable = true;
       };
-      # The Brave app slot runs Brave Origin, as in the Kubernetes private
-      # browser; reusing the public image keeps one pinned pull.
+      # The Brave app slot runs Brave Origin; reusing the public image keeps
+      # one pinned pull.
       brave = {
         enable = true;
         image = "git.alc.xyz/alcxyz/wolf-brave-origin:dev-20261012t000409z-2f433d8c2536@sha256:b00bc3f1235b4e0e8e67f5f9bedfc2296899260d845aafc991a804cb0a86e842";
