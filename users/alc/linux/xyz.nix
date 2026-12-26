@@ -435,7 +435,7 @@ in {
   };
 
   # The agent dashboard (#757): the thread dashboard at deck.alc.xyz/threads/
-  # and the backlog dashboard, reached through the cluster's oauth2-proxy,
+  # and the backlog dashboard, reached through this host's oauth2-proxy,
   # which admits the Pocket ID admins group; deck checks the forwarded ID
   # token itself as well.
   services.agent-dashboard = {
