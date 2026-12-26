@@ -129,6 +129,8 @@ in {
     inputs.nix-secrets.homeManagerModules.deckReviewReport
     # The deck question links refresher, deckQuestionReport, is out while its
     # source service is paused; add it back when that runs again.
+    # Refreshes deck's page of all home services (xyz only).
+    inputs.nix-secrets.homeManagerModules.deckServiceReport
     # Refreshes the deck provider cost page (xyz only).
     inputs.nix-secrets.homeManagerModules.deckCostReport
     # Ends a timed admin window when its time is up (xyz only).
