@@ -127,8 +127,8 @@ in {
     inputs.pandora.homeManagerModules.subscriptionReport
     # Refreshes the deck PR review service report from its journal on xps (xyz only).
     inputs.nix-secrets.homeManagerModules.deckReviewReport
-    # The deck question links refresher, deckQuestionReport, is out while its
-    # source service is paused; add it back when that runs again.
+    # Refreshes the deck question links page (xyz only).
+    inputs.nix-secrets.homeManagerModules.deckQuestionReport
     # Refreshes deck's page of all home services (xyz only).
     inputs.nix-secrets.homeManagerModules.deckServiceReport
     # Refreshes the deck provider cost page (xyz only).
