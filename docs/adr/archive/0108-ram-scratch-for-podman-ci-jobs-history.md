@@ -246,3 +246,10 @@ drained a running Podman pool job instead of skipping the reset for it.
 >   waits for them to drain instead of waiting out their quiet interval,
 >   whatever made it due; the Docker runner keeps the interval, and a running
 >   task container on either engine still holds the reset. A leftover
+
+## Text replaced on 2026-12-26
+
+Before the hosts stopped using the LAN image cache ([#917](https://git.alc.xyz/alcxyz/nix-config/issues/917)):
+
+images are pulled again once
+through the LAN cache.

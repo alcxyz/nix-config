@@ -293,10 +293,10 @@ in {
       calendar = host.config.systemd.timers.forgejo-runner-cache-prune.timerConfig.OnCalendar;
     in
       calendar == "daily" || builtins.match "\\*-\\*-\\* [0-9][0-9]:[0-9][0-9]:[0-9][0-9]" calendar != null) (lib.attrValues runnerHosts);
-    # Every runner host pulls docker.io through the LAN cache (#917).
-    assert lib.all (runner: runner.registryMirror == "registry-cache.alc.xyz") (lib.attrValues runners);
-    assert lib.all (host: host.config.systemd.services.forgejo-runner-podman.environment ? CONTAINERS_REGISTRIES_CONF) (lib.attrValues runnerHosts);
-    assert lib.all (runner: runner.registryMirrorCaFile != null) (lib.attrValues runners);
+    # The LAN cache is retired, so every runner host pulls docker.io directly (#917).
+    assert lib.all (runner: runner.registryMirror == null && runner.registryMirrorCaFile == null) (lib.attrValues runners);
+    assert lib.all (host: !(host.config.systemd.services.forgejo-runner-podman.environment ? CONTAINERS_REGISTRIES_CONF)) (lib.attrValues runnerHosts);
+    # The CA step stays: without a CA it removes the one an engine had.
     assert lib.all (host: lib.hasSuffix "-forgejo-docker-mirror-ca" host.config.systemd.services.forgejo-runner-docker.serviceConfig.ExecStartPre) (lib.attrValues runnerHosts);
     # With RAM scratch the scratch preparation follows the mirror CA setup.
     assert lib.all (host: lib.hasSuffix "-forgejo-podman-mirror-ca" (lib.head (lib.toList host.config.systemd.services.forgejo-runner-podman.serviceConfig.ExecStartPre))) (lib.attrValues runnerHosts);

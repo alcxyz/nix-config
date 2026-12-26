@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-08
-**Amended:** 2026-11-10, a second pool slot on xyz sharing a 24G scratch ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027)); 2026-11-11, one memory budget for the nix-daemon and CI on xyz; 2026-11-12, volumes on disk beside the image store, since BuildKit builds that run dpkg failed with their state on tmpfs; 2026-11-12, any container that no running job owns resets the scratch at the next quiet check; 2026-11-12, volumes in an ext4 filesystem on zram, set aside from CI's memory, instead of on disk; 2026-11-13, a full scratch or volume filesystem drains a running pool job instead of skipping the reset for it
+**Amended:** 2026-11-10, a second pool slot on xyz sharing a 24G scratch ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027)); 2026-11-11, one memory budget for the nix-daemon and CI on xyz; 2026-11-12, volumes on disk beside the image store, since BuildKit builds that run dpkg failed with their state on tmpfs; 2026-11-12, any container that no running job owns resets the scratch at the next quiet check; 2026-11-12, volumes in an ext4 filesystem on zram, set aside from CI's memory, instead of on disk; 2026-11-13, a full scratch or volume filesystem drains a running pool job instead of skipping the reset for it; 2026-12-26, images come straight from their registries instead of a LAN cache ([#917](https://git.alc.xyz/alcxyz/nix-config/issues/917))
 **History:** [replaced text](archive/0108-ram-scratch-for-podman-ci-jobs-history.md)
 **Applies to:** `modules/nixos/services/forgejo-actions-runner/podman-canary.nix`,
 `podman-scratch-prepare.sh`, `podman-volumes-prepare.sh`, the runner module's `resourcePolicy`, the store reset of
@@ -329,8 +329,8 @@ survive reboots.
   again ([ADR-0105](0105-offline-podman-store-reset.md)).
 - **Switching.** The first start with scratch moves a disk store that still
   holds containers (a graphroot from before) aside under the reset's trash
-  name; the reset's next check deletes it, and images are pulled again once
-  through the LAN cache. The first start with the volumes in RAM likewise
+  name; the reset's next check deletes it, and images are pulled again
+  once. The first start with the volumes in RAM likewise
   moves a non-empty volume directory on disk aside, and removes the empty
   one. Turning scratch off uses the image store as the graphroot again, with
   the volumes under it, which needs no migration; a volume directory beside

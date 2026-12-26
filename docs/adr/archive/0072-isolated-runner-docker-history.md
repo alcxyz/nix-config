@@ -712,3 +712,21 @@ The per-host rollout was tracked in
 [#345](https://git.alc.xyz/alcxyz/nix-config/issues/345), closed on 2026-09-12
 once all four runner hosts were qualified and enabled. Do not enable a further
 host on the strength of synthetic tests alone.
+
+## Text replaced on 2026-12-26
+
+Before the hosts stopped using the LAN image cache ([#917](https://git.alc.xyz/alcxyz/nix-config/issues/917)):
+
+Where a host sets `registryMirror` (xyz, xev, nex and nux), the dedicated
+Docker daemon and the Podman API try that LAN pull-through cache first for
+docker.io images and fall back to docker.io when it is unreachable or lacks an
+image, so the cache stays a soft dependency. A cache that answers the first
+request but fails later in a pull, for example on a platform manifest, can
+still fail that pull in Podman, which keeps using the source that served the
+image index. Pulls stay anonymous over TLS verified against the cache's own
+CA (`registryMirrorCaFile`), which each engine trusts for the cache's host name
+only, through its per-host `certs.d` directory, not the system trust store. The
+cache runs on the same home infrastructure the runners already trust, and it
+may resolve a tag to its cached digest until it refreshes the tag. Buildx
+`docker-container` builders that jobs create keep their own registry
+configuration and are not covered.

@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-09-10
-**Amended:** 2026-10-31, the pressure guard, its freeze, the lifecycle teardown boundary and the hold monitor give way to the runner hold of [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) ([#916](https://git.alc.xyz/alcxyz/nix-config/issues/916))
+**Amended:** 2026-10-31, the pressure guard, its freeze, the lifecycle teardown boundary and the hold monitor give way to the runner hold of [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) ([#916](https://git.alc.xyz/alcxyz/nix-config/issues/916)); 2026-12-26, no host uses the LAN image cache any more ([#917](https://git.alc.xyz/alcxyz/nix-config/issues/917))
 **History:** [replaced text](archive/0072-isolated-runner-docker-history.md)
 **Area:** Forgejo runners, Docker, systemd
 
@@ -34,19 +34,22 @@ runner-pool check verifies their shared settings. Changing daemon GC settings
 requires a controlled application to the running daemon; switching a unit with
 `restartIfChanged = false` alone does not establish runtime activation.
 
-Where a host sets `registryMirror` (xyz, xev, nex and nux), the dedicated
-Docker daemon and the Podman API try that LAN pull-through cache first for
-docker.io images and fall back to docker.io when it is unreachable or lacks an
-image, so the cache stays a soft dependency. A cache that answers the first
-request but fails later in a pull, for example on a platform manifest, can
-still fail that pull in Podman, which keeps using the source that served the
-image index. Pulls stay anonymous over TLS verified against the cache's own
-CA (`registryMirrorCaFile`), which each engine trusts for the cache's host name
-only, through its per-host `certs.d` directory, not the system trust store. The
-cache runs on the same home infrastructure the runners already trust, and it
-may resolve a tag to its cached digest until it refreshes the tag. Buildx
-`docker-container` builders that jobs create keep their own registry
-configuration and are not covered.
+No host sets `registryMirror`: the LAN pull-through cache that all four runner
+hosts used until 2026-12-26 is retired, so both engines pull docker.io images
+directly and anonymously. Docker Hub's responses gave a limit of 100 pulls per
+hour on 2026-12-26; the cache's busiest hour before that had 76 manifest
+requests, which is about 38 pulls. The option stays.
+Where a host sets it, the dedicated Docker daemon and the Podman API try that
+cache first for docker.io images and fall back to docker.io when it is
+unreachable or lacks an image, so a cache is a soft dependency. A cache that
+answers the first request but fails later in a pull, for example on a platform
+manifest, can still fail that pull in Podman, which keeps using the source that
+served the image index. Pulls stay anonymous over TLS verified against the
+cache's own CA (`registryMirrorCaFile`), which each engine trusts for the
+cache's host name only, through its per-host `certs.d` directory, not the
+system trust store. A cache may resolve a tag to its cached digest until it
+refreshes the tag. Buildx `docker-container` builders that jobs create keep
+their own registry configuration and are not covered.
 
 Use a dedicated rootless Docker daemon in a delegated systemd service below the
 existing aggregate build slice. Its daemon and worker descendants inherit the

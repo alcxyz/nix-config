@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-31
-**Amended:** 2026-10-31, the runner hold of [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) replaces the pressure guard's part, and runners are stopped only when idle; 2026-11-02, the retired CI Nix cache proxy no longer supplies Nix paths; 2026-11-05, xyz's store moves to ext4 ([#995](https://git.alc.xyz/alcxyz/nix-config/issues/995)); 2026-11-08, the store may keep its containers and volumes in RAM scratch ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)), and the reset clears both parts by age or disk use and the scratch alone when it fills; 2026-11-12, volumes on disk beside the store, which the API's start moves aside as trash ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, leftover containers reset the scratch alone ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, volumes in a filesystem on zram that the API's start makes afresh, whose use or failure also resets the scratch alone ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-13, a full scratch or volume filesystem drains a running pool job instead of skipping for it; 2026-12-22, the text on a task container whose runner is gone corrected to what the reset does ([#1075](https://git.alc.xyz/alcxyz/nix-config/issues/1075))
+**Amended:** 2026-10-31, the runner hold of [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) replaces the pressure guard's part, and runners are stopped only when idle; 2026-11-02, the retired CI Nix cache proxy no longer supplies Nix paths; 2026-11-05, xyz's store moves to ext4 ([#995](https://git.alc.xyz/alcxyz/nix-config/issues/995)); 2026-11-08, the store may keep its containers and volumes in RAM scratch ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)), and the reset clears both parts by age or disk use and the scratch alone when it fills; 2026-11-12, volumes on disk beside the store, which the API's start moves aside as trash ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, leftover containers reset the scratch alone ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-12, volumes in a filesystem on zram that the API's start makes afresh, whose use or failure also resets the scratch alone ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-13, a full scratch or volume filesystem drains a running pool job instead of skipping for it; 2026-12-22, the text on a task container whose runner is gone corrected to what the reset does ([#1075](https://git.alc.xyz/alcxyz/nix-config/issues/1075)); 2026-12-26, images come straight from their registries instead of a LAN cache ([#917](https://git.alc.xyz/alcxyz/nix-config/issues/917))
 **History:** [replaced text](archive/0105-offline-podman-store-reset-history.md)
 **Supersedes:** [ADR-0083](archive/0083-podman-cleanup-completion-fence.md)
 **Applies to:** `modules/nixos/services/forgejo-actions-runner/podman-store-reset.{nix,sh}`,
@@ -19,8 +19,8 @@ recovery commands, one manual and one on a timer (#914), cleared the fences.
 On xyz in October 2026 two exited-container removals outlived their client and
 kept the runners offline for about 75 and 120 minutes. The fence and recovery
 states came from mutating storage through a live API, not from the store
-itself, which is disposable: the LAN registry cache (#917) makes re-pulls
-cheap, Nix paths come from the public binary caches, and the cleanup already
+itself, which is disposable: images are pulled again from their registries,
+Nix paths come from the public binary caches, and the cleanup already
 deleted the Buildx state volumes in every idle window.
 
 The runner (forgejo-runner v13.2.0 as built here) shuts down gracefully on
@@ -184,7 +184,7 @@ manual Docker volume mode of the old cleanup is retired with the fences.
   exclusion, but it changes the store in place, so an interrupted prune leaves
   a partly changed store, and it needs the builder account's Podman
   environment. A reset is less code; beyond what the cleanup deleted, it loses
-  only recent images, which the LAN cache serves again.
+  only recent images, which are pulled again.
 - Delete the store before starting the APIs again: shorter code path, but the
   runners stay stopped for the whole deletion (about 2 seconds for 100,000 files and
   1 GiB in the VM test, longer for a real store of tens of GiB).
@@ -195,8 +195,8 @@ manual Docker volume mode of the old cleanup is retired with the fences.
 ## Consequences
 
 A reset costs CI about 3 to 4 seconds of downtime in the VM test, plus the time
-any running job needs to finish. Jobs after a reset pull their images again,
-through the LAN cache, and rebuild BuildKit state. Between resets nothing is
+any running job needs to finish. Jobs after a reset pull their images again
+and rebuild BuildKit state. Between resets nothing is
 deleted from the store, so it grows until the next reset; the disk floor of
 [ADR-0106](0106-runner-hold-for-games-and-low-disk.md) still applies, and a
 disk hold is an idle window in which a reset can run. On a

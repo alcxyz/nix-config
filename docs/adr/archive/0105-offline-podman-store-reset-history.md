@@ -242,3 +242,16 @@ and waits before it skips.
 
 > A Podman task container that no running pool
 >   runner can drain still skips the reset.
+
+## Text replaced on 2026-12-26
+
+Before the hosts stopped using the LAN image cache ([#917](https://git.alc.xyz/alcxyz/nix-config/issues/917)):
+
+itself, which is disposable: the LAN registry cache (#917) makes re-pulls
+cheap, Nix paths come from the public binary caches
+
+beyond what the cleanup deleted, it loses
+only recent images, which the LAN cache serves again.
+
+Jobs after a reset pull their images again,
+through the LAN cache, and rebuild BuildKit state.
