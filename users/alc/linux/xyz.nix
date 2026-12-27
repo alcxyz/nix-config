@@ -436,6 +436,9 @@ in {
     podmanImageMaxAgeDays = 30;
   };
 
+  # Agents start hundreds of dev shells a day, and /tmp is on the system pool.
+  services.nix-shell-temp-trim.enable = true;
+
   # The agent dashboard (#757): the thread dashboard at deck.alc.xyz/threads/
   # and the backlog dashboard, reached through this host's oauth2-proxy,
   # which admits the Pocket ID admins group; deck checks the forwarded ID
