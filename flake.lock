@@ -1221,11 +1221,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798338085,
-        "narHash": "sha256-5Lc1yEiKAc451cq69ZNlXqu9E2yCcxMWZk/a8L/k5kc=",
+        "lastModified": 1798341746,
+        "narHash": "sha256-0VjD6ssROuzj5iNnP5eS0No5Yfbk2yZuKmKMZEfYy3o=",
         "ref": "dev",
-        "rev": "b25c5bcc09a8fd8199649bfcf995cf4be5a09dac",
-        "revCount": 1264,
+        "rev": "f37799b4533fa8e9a77b53c9ea604b93c0ef12db",
+        "revCount": 1265,
         "type": "git",
         "url": "https://git.alc.xyz/alcxyz/nix-secrets.git"
       },
