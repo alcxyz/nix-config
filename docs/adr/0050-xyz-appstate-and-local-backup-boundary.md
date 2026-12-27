@@ -4,7 +4,7 @@
 
 **Date:** 2026-05-18
 
-**Amended:** 2026-10-28
+**Amended:** 2026-10-28, updated 2026-12-27 (dated history on the app-state copies, per the owner's decision)
 
 **History:** [replaced text](archive/0050-xyz-appstate-and-local-backup-boundary-history.md)
 
@@ -36,6 +36,21 @@ recovery and do not replace off-host protection. Home-directory protection
 follows the file-selective model in
 [ADR-0059](0059-file-selective-home-backup-and-storage-monitoring.md).
 
+The app-state copies can keep dated history: the newest copy of each of a set
+number of recent days, weeks and months, so that a deletion or corruption found
+late can still be undone. The history lives only on the backup storage; the live
+pool keeps just the snapshot that the next incremental run starts from. Pruning
+removes only the job's own labeled snapshots, only from datasets whose new snapshot
+it has just verified on the copy, and only after every dataset that ZFS lists has
+passed. What counts as new or newest never depends on the clock. Replication never
+rolls a history copy back and never replaces a copy, so it can't remove history; if
+a copy was changed in another way, the job fails. Take manual checkpoints on the
+live dataset: replication copies them, and pruning never touches them.
+
+A successful run doesn't by itself make other snapshots safe to remove. Before
+removing one by hand, confirm for that dataset that a newer history snapshot is on
+both the source and the copy with the same GUID.
+
 The Kubernetes backup target instead has a single independent replica on a
 dedicated device, on a different host from its authoritative copy, with
 snapshots at that replica's destination. Do not add a further intra-host copy
@@ -43,8 +58,8 @@ of that replica: the optional local Kubernetes replication leg in the public
 storage interface stays disabled on `xyz`.
 
 Public configuration owns the typed storage and service interfaces. Concrete
-datasets, service selections, schedules, encryption policy, and recovery
-procedures belong in the private infrastructure repository under
+datasets, service selections, schedules, retention counts, encryption policy, and
+recovery procedures belong in the private infrastructure repository under
 [nix-secrets ADR-0003](https://git.alc.xyz/alcxyz/nix-secrets/src/branch/dev/docs/adr/0003-public-nix-config-redaction.md).
 
 ## Acceptance contract
@@ -71,6 +86,16 @@ procedures belong in the private infrastructure repository under
   recovery procedure.
 
 ## Alternatives considered
+
+### Snapshot the copies directly
+
+Rejected because the history would then consist of snapshots that exist only on the
+copy. Any replication run with rollback, which is syncoid's default, removes them.
+
+### Keep the history on the live pool too
+
+Rejected because the live pool is much smaller and deleted data would keep
+taking space there.
 
 ### Back up the complete system state tree
 

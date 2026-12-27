@@ -30,8 +30,18 @@
     replicate_dataset \
       ${lib.escapeShellArg appStateDatasets.${name}} \
       ${lib.escapeShellArg "${appStateBackupRoot}/${name}"} \
-      include-parent
+      include-parent \
+      ${lib.boolToString (appStateRetention != null)}
   '') (builtins.attrNames appStateDatasets);
+  appStateVerifyCommands = lib.optionalString (appStateRetention != null) (lib.concatMapStringsSep "\n" (name: ''
+    verify_history \
+      ${lib.escapeShellArg appStateDatasets.${name}} \
+      ${lib.escapeShellArg "${appStateBackupRoot}/${name}"}
+  '') (builtins.attrNames appStateDatasets));
+  appStatePruneCommands = lib.optionalString (appStateRetention != null) ''
+    prune_verified ${toString appStateRetention.daily} ${toString appStateRetention.weekly} ${toString appStateRetention.monthly}
+  '';
+  appStateRetention = cfg.localBackup.appStateRetention;
   replicateK8s = cfg.localBackup.replicateK8s;
   k8sBackupDataset =
     if cfg.localBackup.k8sDataset == null
@@ -73,6 +83,8 @@
       "@backup_pool@"
       "@lock_label@"
       "@app_state_replication_commands@"
+      "@app_state_verify_commands@"
+      "@app_state_prune_commands@"
       "@replicate_k8s@"
       "@k8s_backup_dataset@"
       "@k8s_backup_root@"
@@ -82,6 +94,8 @@
       (lib.escapeShellArg appStateBackupPool)
       cfg.localBackup.lockLabel
       appStateReplicationCommands
+      appStateVerifyCommands
+      appStatePruneCommands
       (lib.boolToString replicateK8s)
       (lib.escapeShellArg k8sBackupDataset)
       (lib.escapeShellArg k8sBackupRoot)

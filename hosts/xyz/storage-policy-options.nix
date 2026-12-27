@@ -31,6 +31,20 @@
           pool = lib.mkOption {type = lib.types.str;};
           lockLabel = lib.mkOption {type = lib.types.strMatching "[A-Za-z0-9._-]+";};
           appStateRoot = lib.mkOption {type = lib.types.str;};
+          appStateRetention = lib.mkOption {
+            type = lib.types.nullOr (lib.types.submodule {
+              options = {
+                daily = lib.mkOption {type = lib.types.ints.positive;};
+                weekly = lib.mkOption {type = lib.types.ints.unsigned;};
+                monthly = lib.mkOption {type = lib.types.ints.unsigned;};
+              };
+            });
+            default = null;
+            description = ''
+              How many recent days, ISO weeks and months keep their newest
+              app-state copy on the backup pool. Null keeps only the latest copy.
+            '';
+          };
           replicateK8s = lib.mkOption {
             type = lib.types.bool;
             default = true;
