@@ -439,18 +439,18 @@ in {
   # Agents start hundreds of dev shells a day, and /tmp is on the system pool.
   services.nix-shell-temp-trim.enable = true;
 
-  # The agent dashboard (#757): the thread dashboard at deck.alc.xyz/threads/
+  # The agent dashboard (#757): the thread dashboard at old.deck.alc.xyz/threads/
   # and the backlog dashboard, reached through this host's oauth2-proxy,
   # which admits the Pocket ID admins group; deck checks the forwarded ID
   # token itself as well.
   services.agent-dashboard = {
     enable = true;
-    # The pinned agent roles report at deck.alc.xyz/reports/, refreshed hourly
+    # The pinned agent roles report at old.deck.alc.xyz/reports/, refreshed hourly
     # (pandora ADR-0006).
     roleReport.enable = true;
     settings = {
       listen = "0.0.0.0:3775";
-      publicOrigin = "https://deck.alc.xyz";
+      publicOrigin = "https://old.deck.alc.xyz";
       auth = {
         issuer = "https://id.alc.xyz";
         clientID = "deck";
