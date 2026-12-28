@@ -598,3 +598,12 @@ The passages as they stood before CI's volumes moved to zram and the runner host
 >   instead one 77% memory budget shared with the nix-daemon, which runs in
 
 > 2026-11-11, xyz's slice is one budget shared with the nix-daemon ([ADR-0108](../0108-ram-scratch-for-podman-ci-jobs.md))
+
+## Text replaced on 2026-12-28 (nux's runners on again)
+
+The passage as it stood while nux's runners were off.
+
+> Native Docker-capable runners run on `xyz`, `xev`, `nux`, and `nex`. Those of
+> `nux` are configured but turned off since 2026-12-25: its disk, memory and
+> network position are for its own services, which no CI job should reach or
+> crowd out. What this ADR says about `nux` holds for when they are on. Normal

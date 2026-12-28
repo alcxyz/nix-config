@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-10-31
-**Amended:** 2026-11-03, the xyz and xev pool runners serve `ci-fast` instead of dedicated runners ([ADR-0097](0097-ci-fast-runner-label.md)); 2026-11-05, a second pool slot on xyz as a trial ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-05, xyz's Podman store moves to ext4 ([#995](https://git.alc.xyz/alcxyz/nix-config/issues/995)); 2026-11-07, xyz keeps its second pool slot ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-08, one pool slot per host for RAM job scratch ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027), [ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-10, a second pool slot on xyz that leaves out `forgejo-podman-large` ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027)); 2026-11-12, xyz's scratch split into tmpfs and volumes on zram, with lower memory limits ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md))
+**Amended:** 2026-11-03, the xyz and xev pool runners serve `ci-fast` instead of dedicated runners ([ADR-0097](0097-ci-fast-runner-label.md)); 2026-11-05, a second pool slot on xyz as a trial ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-05, xyz's Podman store moves to ext4 ([#995](https://git.alc.xyz/alcxyz/nix-config/issues/995)); 2026-11-07, xyz keeps its second pool slot ([#991](https://git.alc.xyz/alcxyz/nix-config/issues/991)); 2026-11-08, one pool slot per host for RAM job scratch ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027), [ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-11-10, a second pool slot on xyz that leaves out `forgejo-podman-large` ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027)); 2026-11-12, xyz's scratch split into tmpfs and volumes on zram, with lower memory limits ([ADR-0108](0108-ram-scratch-for-podman-ci-jobs.md)); 2026-12-28, lower disk percentages on nex for a while
 **History:** [replaced text](archive/0106-runner-hold-for-games-and-low-disk-history.md)
 **Applies to:** `modules/nixos/services/forgejo-actions-runner/runner-hold.{nix,sh}`,
 `runner-start-gate.sh`, `modules/nixos/services/game-signal/`, the runner pool
@@ -55,9 +55,10 @@ controller and the hold monitor on every runner host. Every 5 seconds it
 looks at its hold reasons: a game (xyz only, `runnerHold.game`; an inactive
 game signal counts as a game) and free space below the disk floor (every
 host, `runnerHold.diskSpace`: hold below 30 GiB or 15%, release at 40 GiB and
-20%; xyz also holds `/ext4`, where its Podman store shares a filesystem with
-the games, to those floors). While a reason applies it marks each running runner `held` and stops
-it. Once none applies, it resets and starts every marked runner that is
+20%, on nex at 10% and 14% until the data of the stopped cluster is gone from
+its disk; xyz also holds `/ext4`, where its Podman store shares a filesystem
+with the games, to those floors). While a reason applies it marks each running
+runner `held` and stops it. Once none applies, it resets and starts every marked runner that is
 inactive or failed, so a stop that timed out no longer strands a runner, and
 retries a refused start with spacing that doubles up to 5 minutes; the
 marker goes once the start has passed its gate, and systemd owns any restart
