@@ -20,34 +20,13 @@
   nixosHostNames = lib.filter (host: inventory.hosts.${host}.platform == "nixos") hostNames;
   homeManagerHostNames = lib.filter (host: inventory.hosts.${host}.homeManager or true) hostNames;
   deployableInAll = host: inventory.hosts.${host}.deployAll or true;
-  # Embedded-etcd members switch one at a time behind a readiness gate so a
-  # fleet deploy cannot disrupt more than one quorum member at once (#511).
-  k3sServerHostNames =
-    lib.filter (
-      host: let
-        role = inventory.hosts.${host}.k8sRole or null;
-      in
-        role != null && inventory.k8sRoles.${role}.role == "server"
-    )
-    nixosHostNames;
-  # nixfleet reboot sends every Kubernetes node, servers and agents alike,
-  # through its node power gates; the node name is the host name.
-  kubernetesNodeHostNames = lib.filter (host: (inventory.hosts.${host}.k8sRole or null) != null) nixosHostNames;
-  # The kubeconfig context of their cluster: nixfleet's cluster reads and
-  # node steps use it, as does the serial ready gate below, so a switched
-  # kubectx cannot point them at another cluster.
-  kubernetesContext = "funhouse";
-  # The PriorityClass the cluster gives its core services (edge, identity,
-  # forge). nixfleet reboot reboots the nodes holding fewer of their
-  # single-Pod workloads first, so each moves as few times as it can.
-  kubernetesCorePriorityClass = "core-infra";
 
   # Someone may be using these hosts, so nixfleet runs their reboot guard
   # (modules/nixos/services/nixfleet-reboot-guard) before rebooting them.
   interactiveHostNames = lib.filter (host: inventory.roles.${inventory.hosts.${host}.role}.interactive or false) nixosHostNames;
 
   # The network's DNS servers must never be down together, so they form their
-  # own serial group, gated by DNS answers rather than the cluster check.
+  # own serial group, gated by DNS answers.
   dnsServerHostNames = lib.filter (host: inventory.hosts.${host} ? dnsAddress) nixosHostNames;
   # A server is ready when Pi-hole answers pi.hole itself with an address and
   # gets an authoritative answer for a random name under a public domain,
@@ -174,8 +153,6 @@
     deployAllHosts = deployAllHostNames;
     inherit aliases sshHosts systemSshUsers systemActivationModes;
     systemRemoteSudoHosts = lib.filter (host: inventory.hosts.${host}.systemUseRemoteSudo or false) nixosHostNames;
-    kubernetesNodes = kubernetesNodeHostNames;
-    inherit kubernetesContext kubernetesCorePriorityClass;
     interactiveHosts = interactiveHostNames;
     rebootGuardCommand = "nixfleet-reboot-guard";
     # Planned reboots quiet monitoring and announce progress through the
@@ -184,12 +161,6 @@
     rebootHookCommand = "if command -v nixfleet-reboot-hook >/dev/null; then exec nixfleet-reboot-hook; fi";
     # Every NixOS host records a boot check (modules/nixos/services/nixfleet-boot-check).
     bootCheck = true;
-    serialSystemHosts = k3sServerHostNames;
-    # The node's own API server must be ready (this includes etcd health) and
-    # the control plane must report the node Ready. kubectl comes from PATH so
-    # the managed kubeconfig wrapper applies.
-    serialReadyCommand = "kubectl --context ${kubernetesContext} --request-timeout=10s --server https://{host}:6443 get --raw=/readyz >/dev/null && kubectl --context ${kubernetesContext} wait --for=condition=Ready node/{host} --timeout=30s";
-    serialReadyTimeoutSeconds = 600;
     serialGroups = lib.optional (dnsServerHostNames != []) {
       hosts = dnsServerHostNames;
       readyCommand = "${dnsReady} {host}";

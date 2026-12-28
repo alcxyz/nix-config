@@ -756,25 +756,15 @@ in {
   nix-deploy-inventory-contract = let
     config = pkgs.nix-deploy.deployConfig;
     expectedHosts = builtins.attrNames (import ../../inventory.nix).hosts;
-    expectedNodes = lib.filter (host: (inventory.hosts.${host}.k8sRole or null) != null) expectedHosts;
   in
     pkgs.runCommand "nix-deploy-inventory-contract" {
       nativeBuildInputs = [pkgs.jq pkgs.gnugrep];
     } ''
       jq -e --argjson hosts ${lib.escapeShellArg (builtins.toJSON expectedHosts)} \
         '.knownHosts == $hosts' ${config} >/dev/null
-      # Every quorum member is a Kubernetes node, so nixfleet reboot gives it
-      # the node power gates rather than a plain reboot. There is none while
-      # the cluster is stopped.
-      jq -e --argjson nodes ${lib.escapeShellArg (builtins.toJSON expectedNodes)} \
-        '.kubernetesNodes == $nodes and ((.serialSystemHosts - .kubernetesNodes) == [])' ${config} >/dev/null
-      # The cluster is named, so the current kubectl context cannot pick it:
-      # every kubectl call of the serial ready gate names the same context.
-      jq -e '.kubernetesContext as $context | ($context | type) == "string" and $context != ""
-        and (.serialReadyCommand | (split("kubectl ") | length) == (split("kubectl --context " + $context + " ") | length))' ${config} >/dev/null
-      # The core tier is named, so reboots order nodes by its single Pods.
-      jq -e '.kubernetesCorePriorityClass | type == "string" and length <= 253
-        and test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*\\z")' ${config} >/dev/null
+      # There is no Kubernetes cluster, so nixfleet must not wait for one: it
+      # refuses every reboot while a cluster it was given does not answer.
+      jq -e '[keys[] | select(startswith("kubernetes") or startswith("serialReady") or . == "serialSystemHosts")] == []' ${config} >/dev/null
       # Interactive hosts get the reboot guard, and every host a boot check.
       jq -e '(.interactiveHosts | index("xyz") != null and index("xps") != null)
         and (.rebootGuardCommand | type == "string" and . != "")
