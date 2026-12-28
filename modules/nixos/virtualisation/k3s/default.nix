@@ -94,7 +94,7 @@ let
       pkgs.iproute2
       k3sPackage
     ];
-    text = builtins.readFile pkgs.k8s-node-reboot.networkAuditScript;
+    text = builtins.readFile ./network-audit.sh;
   };
 in {
   imports = [./stopped.nix];

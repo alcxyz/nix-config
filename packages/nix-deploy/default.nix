@@ -25,6 +25,11 @@
   # (modules/nixos/services/nixfleet-reboot-guard) before rebooting them.
   interactiveHostNames = lib.filter (host: inventory.roles.${inventory.hosts.${host}.role}.interactive or false) nixosHostNames;
 
+  # The home servers switch and reboot one at a time. nux is last: it runs the
+  # forge and the sign-in service, and a server that fails stops the group
+  # before them.
+  homeServerHostNames = lib.filter (host: builtins.elem host nixosHostNames) ["nex" "xev" "nux"];
+
   # The network's DNS servers must never be down together, so they form their
   # own serial group, gated by DNS answers.
   dnsServerHostNames = lib.filter (host: inventory.hosts.${host} ? dnsAddress) nixosHostNames;
@@ -161,11 +166,13 @@
     rebootHookCommand = "if command -v nixfleet-reboot-hook >/dev/null; then exec nixfleet-reboot-hook; fi";
     # Every NixOS host records a boot check (modules/nixos/services/nixfleet-boot-check).
     bootCheck = true;
-    serialGroups = lib.optional (dnsServerHostNames != []) {
-      hosts = dnsServerHostNames;
-      readyCommand = "${dnsReady} {host}";
-      readyTimeoutSeconds = 300;
-    };
+    serialGroups =
+      lib.optional (homeServerHostNames != []) {hosts = homeServerHostNames;}
+      ++ lib.optional (dnsServerHostNames != []) {
+        hosts = dnsServerHostNames;
+        readyCommand = "${dnsReady} {host}";
+        readyTimeoutSeconds = 300;
+      };
     # Read only by nixfleet triage (nix-packages ADR-0016): the agent it
     # launches and the local checkouts of the operator's own flake inputs.
     # Inputs without a local checkout are not mapped. Other hosts hand their
@@ -225,10 +232,8 @@
     exec ${nixDeploy}/bin/deploy --config "''${NIX_DEPLOY_CONFIG:-${configFile}}" "$@"
   '';
   # nixfleet's deploy, status, runners and reboot read the inventory from
-  # NIX_DEPLOY_CONFIG unless given --config; off and on are k8s-node-power and
-  # reject --config, so the wrapper exports it rather than passing it
-  # (nix-packages#548). Node power runs the Go
-  # command, as kreboot, koff and kon do (ADR-0068, nix-packages#552).
+  # NIX_DEPLOY_CONFIG unless given --config, so the wrapper exports it rather
+  # than passing it (nix-packages#548).
   nixfleet = writeShellScriptBin "nixfleet" ''
     if [ "''${1:-}" = deploy ]; then
       ${lockCheck}/bin/nix-deploy-lock-check --check || true

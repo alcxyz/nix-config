@@ -30,7 +30,6 @@
 
     packages =
       {
-        k8s-node-reboot = pkgs.k8s-node-reboot;
         nix-gc-maintenance = pkgs.nix-gc-maintenance;
         nix-deploy = pkgs.nix-deploy;
         reportcraft = pkgs.reportcraft;

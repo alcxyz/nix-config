@@ -755,7 +755,9 @@ in {
 
   nix-deploy-inventory-contract = let
     config = pkgs.nix-deploy.deployConfig;
-    expectedHosts = builtins.attrNames (import ../../inventory.nix).hosts;
+    inventoryHosts = (import ../../inventory.nix).hosts;
+    expectedHosts = builtins.attrNames inventoryHosts;
+    clusterHosts = builtins.filter (name: (inventoryHosts.${name}.k8sRole or null) != null) expectedHosts;
   in
     pkgs.runCommand "nix-deploy-inventory-contract" {
       nativeBuildInputs = [pkgs.jq pkgs.gnugrep];
@@ -764,7 +766,12 @@ in {
         '.knownHosts == $hosts' ${config} >/dev/null
       # There is no Kubernetes cluster, so nixfleet must not wait for one: it
       # refuses every reboot while a cluster it was given does not answer.
-      jq -e '[keys[] | select(startswith("kubernetes") or startswith("serialReady") or . == "serialSystemHosts")] == []' ${config} >/dev/null
+      jq -e '[keys[] | select(startswith("kubernetes"))] == []' ${config} >/dev/null
+      # A host with a cluster role needs the deployment gate back first
+      # (ADR-0111).
+      jq -ne --argjson hosts ${lib.escapeShellArg (builtins.toJSON clusterHosts)} '$hosts == []' >/dev/null
+      # The home servers go one at a time, nux, which runs the forge, last.
+      jq -e '[.serialGroups[].hosts | select(index("nux") != null)] == [["nex", "xev", "nux"]]' ${config} >/dev/null
       # Interactive hosts get the reboot guard, and every host a boot check.
       jq -e '(.interactiveHosts | index("xyz") != null and index("xps") != null)
         and (.rebootGuardCommand | type == "string" and . != "")
@@ -843,18 +850,13 @@ in {
       ${pkgs.nix-deploy}/bin/nixfleet reboot no-such-host >/dev/null 2>error.txt || status=$?
       test "$status" = 2
       grep -Fq "unknown host 'no-such-host'; known hosts: " error.txt
-      # runners is nixfleet runners, and kreboot, koff and kon run the Go
-      # command (nix-packages#552).
+      # runners is nixfleet runners.
       ${pkgs.nix-deploy}/bin/runners --help >help.txt
       grep -q '^Usage: runners ' help.txt
       status=0
       ${pkgs.nix-deploy}/bin/runners no-such-host >/dev/null 2>error.txt || status=$?
       test "$status" = 2
       grep -Fq 'known hosts: ' error.txt
-      for command in kreboot koff kon; do
-        ${pkgs.k8s-node-reboot}/bin/$command --version >version.txt
-        grep -q '^k8s-node-power ' version.txt
-      done
       touch "$out"
     '';
 
@@ -862,6 +864,11 @@ in {
     shellcheck scripts/update-inputs/update-dms-plugins.sh
     shfmt -d -i 2 -ci scripts/update-inputs/update-dms-plugins.sh
     python3 scripts/checks/test-update-inputs.py
+  '';
+
+  k8s-node-network-audit-contract = mkRepoCheck "k8s-node-network-audit-contract" [pkgs.bash pkgs.coreutils pkgs.gawk pkgs.gnugrep pkgs.gnused pkgs.shellcheck] ''
+    shellcheck modules/nixos/virtualisation/k3s/network-audit.sh
+    bash scripts/checks/test-k8s-node-network-audit.sh
   '';
 
   configuration-ci-contract = mkRepoCheck "configuration-ci-contract" [pkgs.python3 pkgs.bash pkgs.coreutils pkgs.gawk pkgs.git pkgs.jq pkgs.util-linux] ''

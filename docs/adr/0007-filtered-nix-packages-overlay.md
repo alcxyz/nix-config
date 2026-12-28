@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-04-18
-**Amended:** 2026-10-28, 2026-11-04 (the Quickshell patch is gone, per ADR-0070)
+**Amended:** 2026-10-28, 2026-11-04 (the Quickshell patch is gone, per ADR-0070), 2026-12-28 (the network audit moved here)
 **History:** [replaced text](archive/0007-filtered-nix-packages-overlay-history.md)
 **Applies to:** `flake/pkgs.nix`, `flake/core.nix`, `flake/per-system.nix`, `packages/`
 
@@ -45,12 +45,10 @@ contract test therefore belong in `nix-packages`; this repository selects the
 external package and retains the NixOS, Darwin, package-set, and operator-command
 configuration that consumes it.
 
-`k8s-node-reboot` and its network-path audit are reusable operator tooling for
-clusters that use the documented Longhorn and CloudNativePG safety contract.
-Their executable sources and mocked safety tests belong together in
-`nix-packages`. This repository retains the package selection, operator
-commands, k3s service assembly, and ADR-0068 policy; moving identical helper
-behavior does not replace runtime cluster qualification.
+The k3s module's network-path audit (`network-audit.sh`) and its mocked test
+live here, beside the only module that uses them. They came from
+`nix-packages`' `k8s-node-reboot`, whose node power commands were retired with
+the cluster on 2026-12-28.
 
 The remaining local package and patch ownership is intentional or needs
 independent qualification:

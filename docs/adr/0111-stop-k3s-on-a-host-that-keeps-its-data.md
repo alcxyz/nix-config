@@ -60,6 +60,15 @@ To start the cluster again, set `k3s.selfFence.enable = false` on every server
 first. A member that waits longer than about 150 seconds for a majority would
 otherwise reboot itself. Turn the agent on again once all members are ready.
 
+The first start is a recovery by hand: no member can wait for peers that are
+all stopped. The deployments after it have to wait for the cluster again: each
+member's peers, `/readyz` and its node's `Ready`, as
+[ADR-0017](0017-k3s-cluster-topology.md) describes. That gate and the
+Kubernetes fields of the nixfleet inventory were removed on 2026-12-28, and
+nixfleet handles nodes only up to 0.38.0. The check
+`nix-deploy-inventory-contract` fails while a host has a `k8sRole`, so the
+change that sets a role again also has to bring the gate back.
+
 nux, nex and xev are in this state since 2026-12-26. The LAN cache for container
 images ran in the cluster, so the CI runners pull from Docker Hub directly.
 

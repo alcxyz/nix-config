@@ -73,8 +73,9 @@ target. Home Manager is included unless `homeManager = false`.
 next boot generation without replacing the running system. This differs from
 Home Manager activation, which is immediate on its requested host.
 
-The wrapper exports aliases, SSH endpoints and users, remote-sudo settings,
-Kubernetes membership and independent serial groups. The reusable nixfleet
+The wrapper exports aliases, SSH endpoints and users, remote-sudo settings
+and independent serial groups. It no longer exports Kubernetes membership: no
+host has a `k8sRole` ([ADR-0111](0111-stop-k3s-on-a-host-that-keeps-its-data.md)). The reusable nixfleet
 implementation lives in nix-packages; the public wrapper supplies policy
 rather than duplicating that implementation. `deploy` and `nixfleet deploy`
 consume the same configured inventory.

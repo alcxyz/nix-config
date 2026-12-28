@@ -167,7 +167,6 @@ in rec {
       parallel
       nix-deploy
       reportcraft
-      k8s-node-reboot
     ];
 
     # Cloud SDKs & heavier infra tools — workstation/mac only

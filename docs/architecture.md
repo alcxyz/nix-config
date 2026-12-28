@@ -24,7 +24,8 @@ down together.
 **k3s is stopped since 2026-12-26** and its data kept
 ([ADR-0111](adr/0111-stop-k3s-on-a-host-that-keeps-its-data.md)). The three
 servers go on with services of their own. What this page says about the cluster
-and its serial group holds again when it is started.
+holds again when it is started. The deployment gate between its members does
+not come back by itself: see ADR-0111 on starting the cluster again.
 
 ```mermaid
 flowchart LR
@@ -250,11 +251,10 @@ flowchart TD
   pre["Preflight: SSH reachability<br/>(unreachable hosts skipped unless --fail-unreachable)"]
   build["Build changed system and<br/>Home Manager configurations"]
   parallel["Switch ungrouped hosts<br/>xyz, xps"]
-  subgraph k3s["Serial group: k3s servers, one at a time"]
+  subgraph servers["Serial group: home servers, one at a time"]
     direction LR
-    k1["nex"] -->|"gate"| k2["nux"] -->|"gate"| k3["xev"]
+    s1["nex"] --> s2["xev"] --> s3["nux"]
   end
-  kgate["Gate: before a switch, the other members' API servers<br/>are ready and their nodes Ready; after it,<br/>the switched host must pass the same check"]
   subgraph dnsg["Serial group: DNS servers, one at a time"]
     direction LR
     d1["rpi0"] -->|"gate"| d2["rpi1"]
@@ -262,18 +262,18 @@ flowchart TD
   dgate["Gate: before a switch, the other Pi answers pi.hole<br/>and resolves a fresh public name; after it,<br/>the switched Pi must pass the same check"]
 
   start --> lock --> pre --> build --> parallel
-  parallel --> k3s --> dnsg
-  kgate -.- k3s
+  parallel --> servers --> dnsg
   dgate -.- dnsg
 ```
 
-Every member must pass its check before the group starts. A failed check
-stops the group and leaves its remaining members untouched, so `deploy` switches
-at most one etcd member or resolver at a time and only while the others answer
-their checks. It cannot protect against a member failing for other reasons
-during the switch. Node
-reboots are separate (`kreboot`, `koff`, `kon`, or `nixfleet reboot` for the
-fleet); `nixfleet status` only reads state. For a failed deploy, `nixfleet triage` launches the agent configured
+The home servers have no gate, but a failed switch stops their group, so nux,
+which runs the forge and the sign-in service, goes only after the others. In
+the DNS group every member must pass its check before the group starts. A
+failed check stops the group and leaves its remaining members untouched, so
+`deploy` switches at most one resolver at a time and only while the others
+answer their checks. It cannot protect against a member failing for other reasons
+during the switch. Reboots
+are separate (`nixfleet reboot`); `nixfleet status` only reads state. For a failed deploy, `nixfleet triage` launches the agent configured
 in the `triage` object of the generated inventory, which maps this flake's own
 inputs to their local checkouts (nix-packages ADR-0016). That agent starts the
 session in a new T3 Code thread when T3 Code runs and knows the checkout as a

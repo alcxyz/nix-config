@@ -100,3 +100,14 @@ From the source ownership table, removed with the patch ([ADR-0070](../0070-acti
 | Source | Ownership |
 |--------|-----------|
 | `packages/quickshell` | The polkit-details patch shared by DMS and the session splash; remains with those consumers. |
+
+## Text replaced on 2026-12-28
+
+Before the node power commands were retired and the audit moved here:
+
+> `k8s-node-reboot` and its network-path audit are reusable operator tooling for
+> clusters that use the documented Longhorn and CloudNativePG safety contract.
+> Their executable sources and mocked safety tests belong together in
+> `nix-packages`. This repository retains the package selection, operator
+> commands, k3s service assembly, and ADR-0068 policy; moving identical helper
+> behavior does not replace runtime cluster qualification.

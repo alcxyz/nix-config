@@ -34,7 +34,6 @@ in
               "omniwm"
               "zen-browser"
               "nix-deploy"
-              "k8s-node-reboot"
               "nix-gc-maintenance"
               "revkit"
               "workspace-sync"
