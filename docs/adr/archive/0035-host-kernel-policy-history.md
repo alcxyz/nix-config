@@ -1,4 +1,4 @@
-**History of** [ADR-0035](../0035-host-kernel-policy.md): text replaced on 2026-10-28.
+**History of** [ADR-0035](../0035-host-kernel-policy.md): text replaced on 2026-10-28 and 2026-12-28.
 
 # ADR-0035: Host kernel policy
 
@@ -181,3 +181,20 @@ operations, and adoption does not require pool upgrades.
 Return to packaged stable ZFS once it supports the selected kernel, after the
 same validation. Check pool feature compatibility before any subsequent switch
 from the development snapshot to a stable release.
+
+## Text replaced on 2026-12-28: kernel rollout of the k3s servers
+
+Kernel rollout should still be staged:
+
+1. Switch `nex` first.
+2. Reboot `nex` through the shared Kubernetes reboot helper.
+3. Verify `nex` rejoins k3s as `Ready` and the helper's cluster health checks
+   pass.
+4. Switch `nux`.
+5. Reboot `nux` through the shared Kubernetes reboot helper.
+6. Verify k3s control-plane health and workload scheduling.
+
+Do not use a raw host reboot for schedulable k3s nodes during routine
+maintenance. The helper is responsible for cordon/drain, Longhorn-aware health
+checks, storage-detach gates, boot identity verification, workload settle
+checks, and uncordon. See [ADR-0068](../0068-k8s-node-power-lifecycle.md) for the full node power lifecycle.

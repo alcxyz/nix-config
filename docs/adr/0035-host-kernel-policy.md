@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-05-05
-**Amended:** 2026-10-28
+**Amended:** 2026-10-28, 2026-12-28 (kernel rollout without the k3s cluster)
 **History:** [replaced text](archive/0035-host-kernel-policy-history.md)
 **Applies to:** `hosts/nux`, `hosts/nex`, `hosts/xyz`, `hosts/xev`, `hosts/rpi0`, `modules/nixos/hardware/zfs-latest-kernel.nix`, kernel selection
 
@@ -141,20 +141,16 @@ on `xyz` and `xev` that is subject to the selected ZFS release's compatibility
 checks, and a lock update can fail evaluation until a matching ZFS selection is
 validated.
 
-Kernel rollout should still be staged:
+Kernel rollout should still be staged: deploy first, then restart with
+`nixfleet reboot`, never with a raw reboot. `nixfleet reboot --all --needed`
+takes `nex`, `xev` and `nux` one at a time, `nux` last, and a host that fails
+stops the ones after it. It lets running CI jobs finish, verifies the new boot
+and runs the host's boot check. `nux` runs the forge and the sign-in service:
+its restart is planned with the operator, who is asked when a backup runs, and
+counts as done when both answer again.
 
-1. Switch `nex` first.
-2. Reboot `nex` through the shared Kubernetes reboot helper.
-3. Verify `nex` rejoins k3s as `Ready` and the helper's cluster health checks
-   pass.
-4. Switch `nux`.
-5. Reboot `nux` through the shared Kubernetes reboot helper.
-6. Verify k3s control-plane health and workload scheduling.
-
-Do not use a raw host reboot for schedulable k3s nodes during routine
-maintenance. The helper is responsible for cordon/drain, Longhorn-aware health
-checks, storage-detach gates, boot identity verification, workload settle
-checks, and uncordon. See [ADR-0068](0068-k8s-node-power-lifecycle.md) for the full node power lifecycle.
+The k3s steps of this rollout went with the cluster
+([ADR-0111](0111-stop-k3s-on-a-host-that-keeps-its-data.md)).
 
 The earlier `openzfs-7-1` package remains in `nix-packages` for consumers that
 still need it; this repository no longer applies it.
