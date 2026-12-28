@@ -91,7 +91,7 @@
       assertion =
         lib.hasInfix ''hl.bind("SUPER + CTRL + " .. key, remote_workspace_action(i))'' luaBinds
         && lib.hasInfix ''hl.bind("CTRL + " .. key, fkey_action(i, true))'' luaBinds
-        && lib.hasInfix ''monitor:set_workspace({ workspace = workspace })'' luaBinds
+        && lib.hasInfix ''monitor:set_workspace(workspace)'' luaBinds
         && lib.hasInfix ''restore_focus_after(function()'' luaBinds
         && lib.hasInfix ''hl.timer(function()'' luaBinds
         && !lib.hasInfix ''fkey_handler.sh'' luaBinds;

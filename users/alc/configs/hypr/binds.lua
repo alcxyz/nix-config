@@ -105,7 +105,7 @@ local function restore_focus_after(action)
 
 	action()
 
-	-- Hyprland 0.56's monitor workspace methods focus their target internally.
+	-- Hyprland's monitor workspace methods focus their target internally.
 	-- Restore the exact window when possible so remote actions leave the user's
 	-- effective focus unchanged.
 	if focused_window then
@@ -119,7 +119,7 @@ local function show_workspace_without_focus(workspace_id)
 	local monitor, workspace = remote_workspace_target(workspace_id)
 	if monitor then
 		restore_focus_after(function()
-			monitor:set_workspace({ workspace = workspace })
+			monitor:set_workspace(workspace)
 		end)
 	end
 end
