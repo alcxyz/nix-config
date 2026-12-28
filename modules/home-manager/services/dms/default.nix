@@ -295,6 +295,12 @@
             substituteInPlace "$out/share/quickshell/dms/Services/PipewireAudioBackend.qml" \
               --subst-var-by audioOutputCommand ${lib.escapeShellArg cfg.audioOutputCommand}
           ''}
+
+          # `dms restart` relaunches the unwrapped binary, which drops the
+          # wrapper's `-c` flag, and this build has no embedded UI to fall back
+          # to. The variable survives the relaunch, so the shell comes back.
+          wrapProgram "$out/bin/dms" \
+            --set DMS_SHELL_DIR "$out/share/quickshell/dms"
         '';
     });
   autoDoNotDisturbCfg = cfg.autoDoNotDisturb;

@@ -31,9 +31,27 @@ mark_armed() {
   fi
 }
 
+# Prints awake, asleep or unknown. A failed query is unknown, not asleep: a
+# Home Manager switch briefly removes hyprctl and jq from the profile, and
+# reading that as display sleep would restart DMS on every switch.
+monitor_state() {
+  local monitors awake
+
+  if ! monitors=$(hyprctl monitors -j 2>/dev/null) ||
+    ! awake=$(jq 'any(.[]; (.disabled | not) and .dpmsStatus == true)' 2>/dev/null <<<"$monitors"); then
+    echo unknown
+    return
+  fi
+
+  case "$awake" in
+    true) echo awake ;;
+    false) echo asleep ;;
+    *) echo unknown ;;
+  esac
+}
+
 monitor_awake() {
-  hyprctl monitors -j 2>/dev/null |
-    jq -e 'length > 0 and any(.[]; (.disabled | not) and .dpmsStatus == true)' >/dev/null
+  [[ "$(monitor_state)" == awake ]]
 }
 
 external_lock_active() {
@@ -97,7 +115,7 @@ watch_socket() {
           mark_armed
           ;;
         "closelayer>>dms:bar")
-          if ! monitor_awake; then
+          if [[ "$(monitor_state)" == asleep ]]; then
             mark_armed
           fi
           ;;
@@ -126,7 +144,13 @@ while true; do
     rm -f "$EXTERNAL_LOCK_FILE"
   fi
 
-  if ! monitor_awake; then
+  state=$(monitor_state)
+  if [[ "$state" == unknown ]]; then
+    sleep 2
+    continue
+  fi
+
+  if [[ "$state" == asleep ]]; then
     armed=1
     if external_lock_active; then
       external_lock=1
