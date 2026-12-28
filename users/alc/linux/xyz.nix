@@ -439,14 +439,13 @@ in {
   # Agents start hundreds of dev shells a day, and /tmp is on the system pool.
   services.nix-shell-temp-trim.enable = true;
 
-  # The agent dashboard (#757): the thread dashboard at old.deck.alc.xyz/threads/
-  # and the backlog dashboard, reached through this host's oauth2-proxy,
-  # which admits the Pocket ID admins group; deck checks the forwarded ID
-  # token itself as well.
+  # The deck app beside T3: it reports the threads to the service that shows them
+  # and relays credential approvals. Those pages are reached through this host's
+  # oauth2-proxy, which admits the Pocket ID admins group; deck checks the
+  # forwarded ID token itself as well.
   services.agent-dashboard = {
     enable = true;
-    # The pinned agent roles report at old.deck.alc.xyz/reports/, refreshed hourly
-    # (pandora ADR-0006).
+    # The agent roles report, refreshed hourly (pandora ADR-0006).
     roleReport.enable = true;
     settings = {
       listen = "0.0.0.0:3775";
@@ -456,13 +455,9 @@ in {
         clientID = "deck";
         group = "admins";
       };
-      # Summaries and verdicts are reasoning the owner acts on, so they use the
-      # standard role at its own effort (nix-packages ADR-0012).
+      # Summaries are reasoning the owner acts on, so they use the standard role
+      # (nix-packages ADR-0012).
       threads.summaryRole = "standard";
-      backlog = {
-        verdictRole = "standard";
-        verdictEffort = "";
-      };
       # Credential approvals with a pinned passkey (nix-packages ADR-0018). The
       # spool is the helper's default for this user.
       consent.spoolDir = "/run/user/1000/credential-consent";
@@ -472,15 +467,6 @@ in {
           label = "xyz";
           db = "${config.home.homeDirectory}/.t3/userdata/statev2.sqlite";
           webURL = "https://t3code.alc.xyz";
-        }
-      ];
-      # devstats, served at /devstats/ through the same proxy, linked from
-      # deck's top bar and overview (nix-packages #691).
-      tool = [
-        {
-          label = "Stats";
-          path = "/devstats/";
-          description = "Development activity across Forgejo and GitHub";
         }
       ];
     };
