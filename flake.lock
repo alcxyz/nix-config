@@ -1199,11 +1199,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798478037,
-        "narHash": "sha256-N8bKD9I2rTpMdwTgCYerpq2nHAZr/+bj18rmhvbVnFM=",
+        "lastModified": 1798479912,
+        "narHash": "sha256-1U8poPxDhq/pBgIXtF1+jA/KoC1OzAfZF1/qqJtDOTI=",
         "ref": "dev",
-        "rev": "bcd3caeeeca6355bfef0f9454ee84c0ed129230c",
-        "revCount": 1112,
+        "rev": "1b278c8a33c9dfd81bb55e4d067aa1cfd9ee362b",
+        "revCount": 1113,
         "type": "git",
         "url": "https://git.alc.xyz/alcxyz/nix-packages.git"
       },
