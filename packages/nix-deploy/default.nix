@@ -1,6 +1,7 @@
 {
   lib,
   coreutils,
+  curl,
   dnsutils,
   gawk,
   git,
@@ -21,14 +22,36 @@
   homeManagerHostNames = lib.filter (host: inventory.hosts.${host}.homeManager or true) hostNames;
   deployableInAll = host: inventory.hosts.${host}.deployAll or true;
 
-  # Someone may be using these hosts, so nixfleet runs their reboot guard
-  # (modules/nixos/services/nixfleet-reboot-guard) before rebooting them.
-  interactiveHostNames = lib.filter (host: inventory.roles.${inventory.hosts.${host}.role}.interactive or false) nixosHostNames;
+  # Someone may be using these hosts, or other hosts depend on them, so
+  # nixfleet runs their reboot guard (modules/nixos/services/nixfleet-reboot-guard)
+  # before rebooting them.
+  guardedHostNames =
+    lib.filter (
+      host: let
+        entry = inventory.hosts.${host};
+      in
+        entry.rebootGuard or (inventory.roles.${entry.role}.interactive or false)
+    )
+    nixosHostNames;
 
   # The home servers switch and reboot one at a time. nux is last: it runs the
   # forge and the sign-in service, and a server that fails stops the group
   # before them.
   homeServerHostNames = lib.filter (host: builtins.elem host nixosHostNames) ["nex" "xev" "nux"];
+
+  # nux is ready when its forge and its sign-in service answer over HTTPS. The
+  # boot check covers the other home servers, so nothing is asked of them here.
+  homeServerReady = writeShellScript "deploy-home-server-ready" ''
+    set -u
+    case "$1" in
+      nux) urls="https://git.alc.xyz/api/healthz https://id.alc.xyz/healthz" ;;
+      ${lib.concatStringsSep "|" (lib.remove "nux" homeServerHostNames)}) urls="" ;;
+      *) echo "deploy-home-server-ready: unknown home server $1" >&2; exit 2 ;;
+    esac
+    for url in $urls; do
+      ${curl}/bin/curl -fsS -o /dev/null --max-time 10 "$url" || exit 1
+    done
+  '';
 
   # The network's DNS servers must never be down together, so they form their
   # own serial group, gated by DNS answers.
@@ -158,7 +181,7 @@
     deployAllHosts = deployAllHostNames;
     inherit aliases sshHosts systemSshUsers systemActivationModes;
     systemRemoteSudoHosts = lib.filter (host: inventory.hosts.${host}.systemUseRemoteSudo or false) nixosHostNames;
-    interactiveHosts = interactiveHostNames;
+    interactiveHosts = guardedHostNames;
     rebootGuardCommand = "nixfleet-reboot-guard";
     # Planned reboots quiet monitoring and announce progress through the
     # operator's hook (nix-packages ADR-0010), which the private flake
@@ -167,7 +190,11 @@
     # Every NixOS host records a boot check (modules/nixos/services/nixfleet-boot-check).
     bootCheck = true;
     serialGroups =
-      lib.optional (homeServerHostNames != []) {hosts = homeServerHostNames;}
+      lib.optional (homeServerHostNames != []) {
+        hosts = homeServerHostNames;
+        readyCommand = "${homeServerReady} {host}";
+        readyTimeoutSeconds = 600;
+      }
       ++ lib.optional (dnsServerHostNames != []) {
         hosts = dnsServerHostNames;
         readyCommand = "${dnsReady} {host}";

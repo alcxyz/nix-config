@@ -7,6 +7,7 @@
   accountUsername,
   accountHomeDirectory,
   hostName,
+  hostInventory,
   hostRole,
   configDir,
   lib,
@@ -98,9 +99,13 @@ in {
     package = pkgs.nixVersions.latest;
   };
 
-  # Someone may be using an interactive host, so nixfleet asks its guard
-  # before a reboot (nix-packages #548).
-  services.nixfleet-reboot-guard.enable = lib.mkDefault (hostRole.interactive or false);
+  # Someone may be using an interactive host, and others may depend on a host
+  # with rebootGuard, so nixfleet asks their guard before a reboot
+  # (nix-packages #548).
+  services.nixfleet-reboot-guard = {
+    enable = lib.mkDefault (hostInventory.rebootGuard or (hostRole.interactive or false));
+    desktopSessions = lib.mkDefault (hostRole.interactive or false);
+  };
 
   # ==================== System Configuration ====================
   networking.hostName = hostName;

@@ -255,6 +255,7 @@ flowchart TD
     direction LR
     s1["nex"] --> s2["xev"] --> s3["nux"]
   end
+  sgate["Gate: the forge and the sign-in service on nux<br/>answer over HTTPS"]
   subgraph dnsg["Serial group: DNS servers, one at a time"]
     direction LR
     d1["rpi0"] -->|"gate"| d2["rpi1"]
@@ -263,17 +264,19 @@ flowchart TD
 
   start --> lock --> pre --> build --> parallel
   parallel --> servers --> dnsg
+  sgate -.- servers
   dgate -.- dnsg
 ```
 
-The home servers have no gate, but a failed switch stops their group, so nux,
-which runs the forge and the sign-in service, goes only after the others. In
-the DNS group every member must pass its check before the group starts. A
-failed check stops the group and leaves its remaining members untouched, so
-`deploy` switches at most one resolver at a time and only while the others
-answer their checks. It cannot protect against a member failing for other reasons
-during the switch. Reboots
-are separate (`nixfleet reboot`); `nixfleet status` only reads state. For a failed deploy, `nixfleet triage` launches the agent configured
+nux, which runs the forge and the sign-in service, goes last among the home
+servers. Both services must answer before another server goes, and after nux's
+own switch or reboot. In the DNS group every member must pass its check before
+the group starts. A failed check stops the group and leaves its remaining
+members untouched, so `deploy` switches at most one resolver at a time and only
+while the others answer their checks. It cannot protect against a member failing
+for other reasons during the switch. Reboots
+are separate (`nixfleet reboot`, which asks before it restarts nux and names
+what goes down with it); `nixfleet status` only reads state. For a failed deploy, `nixfleet triage` launches the agent configured
 in the `triage` object of the generated inventory, which maps this flake's own
 inputs to their local checkouts (nix-packages ADR-0016). That agent starts the
 session in a new T3 Code thread when T3 Code runs and knows the checkout as a

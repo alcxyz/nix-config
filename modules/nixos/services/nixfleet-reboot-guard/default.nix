@@ -1,8 +1,9 @@
 # nix-config/modules/nixos/services/nixfleet-reboot-guard/default.nix
 #
-# nixfleet-reboot-guard tells nixfleet whether someone is using an interactive
-# host before nixfleet reboots it (nix-packages #548). The inventory names the
-# command (packages/nix-deploy); the hosts' roles enable it.
+# nixfleet-reboot-guard tells nixfleet whether someone is using a host, or what
+# goes down with it, before nixfleet reboots it (nix-packages #548). The
+# inventory names the command (packages/nix-deploy); an interactive role or the
+# host's rebootGuard enables it.
 {
   config,
   lib,

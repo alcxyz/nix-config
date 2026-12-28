@@ -774,6 +774,7 @@ in {
       jq -e '[.serialGroups[].hosts | select(index("nux") != null)] == [["nex", "xev", "nux"]]' ${config} >/dev/null
       # Interactive hosts get the reboot guard, and every host a boot check.
       jq -e '(.interactiveHosts | index("xyz") != null and index("xps") != null)
+        and (.interactiveHosts | index("nux") != null and index("nex") == null)
         and (.rebootGuardCommand | type == "string" and . != "")
         and .bootCheck == true' ${config} >/dev/null
       # Planned reboots run the operator's hook where it is installed, and

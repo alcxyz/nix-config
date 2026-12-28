@@ -105,6 +105,9 @@
       platform = "nixos";
       role = "nuc";
       k8sRole = null;
+      # The forge, the sign-in service and most apps run here: nixfleet asks
+      # its reboot guard first, which names what goes down.
+      rebootGuard = true;
       sshHostname = "192.168.1.15";
       configuration = ./hosts/nux/configuration.nix;
       osIcon = "";
