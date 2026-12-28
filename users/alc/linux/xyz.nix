@@ -449,7 +449,7 @@ in {
     roleReport.enable = true;
     settings = {
       listen = "0.0.0.0:3775";
-      publicOrigin = "https://old.deck.alc.xyz";
+      publicOrigin = "https://approve.deck.alc.xyz";
       auth = {
         issuer = "https://id.alc.xyz";
         clientID = "deck";
