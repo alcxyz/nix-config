@@ -283,7 +283,6 @@ in {
   homebrew = {
     enable = true;
     taps = [
-      "abue-ammar/tinycast"
       "netbirdio/tap"
     ];
     brews = [
@@ -295,10 +294,10 @@ in {
     ];
     casks = [
       "audacity"
-      "balenaetcher"
       "brave-browser"
       "codexbar"
       "docker-desktop"
+      "etcher"
       "ghostty"
       "iterm2"
       "karabiner-elements"
@@ -315,8 +314,8 @@ in {
       "t3-code@nightly"
       "thunderbird"
       # Viewer for xyz's remote view, reached through desk (ADR-0102).
-      "tigervnc-viewer"
-      "abue-ammar/tinycast/tinycast"
+      "tigervnc"
+      "tinycast"
       "upscayl"
       "vorssaint"
       "wezterm"

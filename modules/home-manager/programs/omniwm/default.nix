@@ -1,6 +1,6 @@
 # modules/home-manager/programs/omniwm/default.nix
 # OmniWM — niri-style scrolling tiling WM for macOS
-# Installed via Homebrew cask (BarutSRB/tap); config managed here.
+# Installed via Homebrew cask; config managed here.
 {
   config,
   lib,
