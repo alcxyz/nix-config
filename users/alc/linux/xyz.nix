@@ -133,6 +133,8 @@ in {
     inputs.nix-secrets.homeManagerModules.deckServiceReport
     # Refreshes the deck provider cost page (xyz only).
     inputs.nix-secrets.homeManagerModules.deckCostReport
+    # Opens a separate browser on a server that exists only while it is used (xyz only).
+    inputs.nix-secrets.homeManagerModules.brasilBrowser
     # Ends a timed admin window when its time is up (xyz only).
     inputs.nix-secrets.homeManagerModules.workosProductionWindow
     # Nightly development statistics collector and its private settings.
