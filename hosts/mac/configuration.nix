@@ -297,6 +297,7 @@ in {
       "brave-browser"
       "codexbar"
       "docker-desktop"
+      "dropbox"
       "etcher"
       "ghostty"
       "iterm2"
@@ -311,6 +312,11 @@ in {
       "obsidian"
       "omniwm"
       "freelens"
+      {
+        # Where the existing copy lives, so Homebrew adopts it.
+        name = "steam";
+        args.appdir = "~/Applications";
+      }
       "t3-code@nightly"
       "thunderbird"
       # Viewer for xyz's remote view, reached through desk (ADR-0102).
@@ -325,8 +331,8 @@ in {
     onActivation = {
       autoUpdate = true;
       upgrade = true;
-      # Preserve apps managed outside this declaration during migration.
-      cleanup = "none";
+      # Uninstall whatever Homebrew has that is not declared here (ADR-0073).
+      cleanup = "uninstall";
     };
   };
 

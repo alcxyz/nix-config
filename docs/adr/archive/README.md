@@ -49,6 +49,7 @@ archived number.
 | [ADR-0069 history](0069-maintained-project-dev-qa-history.md) | Maintained project development QA inputs | History of [ADR-0069](../0069-maintained-project-dev-qa.md) |
 | [ADR-0070 history](0070-action-bound-credential-consent-history.md) | Action-bound credential consent | History of [ADR-0070](../0070-action-bound-credential-consent.md) |
 | [ADR-0072 history](0072-isolated-runner-docker-history.md) | Isolate runner Docker execution in a bounded rootless service | History of [ADR-0072](../0072-isolated-runner-docker.md) |
+| [ADR-0073 history](0073-native-macos-gui-apps-with-nix-managed-settings-history.md) | Native macOS GUI apps with Nix-managed settings | History of [ADR-0073](../0073-native-macos-gui-apps-with-nix-managed-settings.md) |
 | [ADR-0074 history](0074-phased-podman-coexistence-history.md) | Qualify Podman through staged Docker coexistence | History of [ADR-0074](../0074-phased-podman-coexistence.md) |
 | [ADR-0075](0075-agent-turn-efficiency-reporting.md) | Start with short model-usage summaries in T3 Code | Moved to a private repository on 2026-10-29 |
 | [ADR-0076 history](0076-dms-lock-exact-head-publication-history.md) | Validate and merge DMS lock updates at an exact head | History of [ADR-0076](../0076-dms-lock-exact-head-publication.md) |
