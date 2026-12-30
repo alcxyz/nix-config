@@ -119,6 +119,27 @@ class FreelensSyncTest(unittest.TestCase):
             )
             self.assertFalse(state.exists())
 
+    def test_ps_outside_path_is_used(self):
+        def which(command):
+            return command if command == "/bin/ps" else None
+
+        with (
+            mock.patch.object(freelens_sync.shutil, "which", side_effect=which),
+            mock.patch.object(freelens_sync.subprocess, "run") as run,
+        ):
+            run.return_value.stdout = "/sbin/launchd\n"
+            self.assertFalse(freelens_sync.freelens_is_running())
+            self.assertEqual(run.call_args.args[0][0], "/bin/ps")
+
+            run.return_value.stdout = (
+                "/Applications/Freelens.app/Contents/MacOS/Freelens\n"
+            )
+            self.assertTrue(freelens_sync.freelens_is_running())
+
+    def test_missing_ps_counts_as_running(self):
+        with mock.patch.object(freelens_sync.shutil, "which", return_value=None):
+            self.assertTrue(freelens_sync.freelens_is_running())
+
     def test_invalid_user_store_is_not_replaced(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

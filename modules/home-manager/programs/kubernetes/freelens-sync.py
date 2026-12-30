@@ -12,8 +12,13 @@ from pathlib import Path
 from typing import Any
 
 
+def find_ps() -> str | None:
+    # Home Manager activation on macOS runs without /bin on PATH.
+    return shutil.which("ps") or shutil.which("/bin/ps")
+
+
 def freelens_is_running() -> bool:
-    ps = shutil.which("ps")
+    ps = find_ps()
     if ps is None:
         return True
     try:
