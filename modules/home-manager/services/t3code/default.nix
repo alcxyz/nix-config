@@ -180,6 +180,29 @@ in {
       '';
     };
 
+    agentMemory = {
+      max = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "32G";
+        description = ''
+          Hard memory limit for all agent sessions of all instances together
+          (systemd's MemoryMax on `app-t3code.slice`). T3 limits its own
+          agent slice below it only to the host's memory less 4 GiB, which
+          leaves nothing for a host that does other work too. At the limit the
+          kernel kills a process of an agent instead of one anywhere on the
+          host. Null leaves T3's limit alone.
+        '';
+      };
+
+      swapMax = mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        example = "4G";
+        description = "Swap all agent sessions together may use (MemorySwapMax on the same slice), so that a session at the limit is killed rather than swapping the host to a halt.";
+      };
+    };
+
     restartLog = mkOption {
       type = types.str;
       default = "${config.xdg.stateHome}/t3code/managed-restarts.log";
@@ -318,6 +341,16 @@ in {
         };
       }
     ];
+
+    # A drop-in, not a unit: T3 creates the slice itself, and Home Manager
+    # restarts or stops slices it manages, which would end every agent. A
+    # drop-in only takes effect at the activation's daemon-reload.
+    xdg.configFile."systemd/user/app-t3code.slice.d/50-memory.conf" = mkIf (cfg.agentMemory.max != null || cfg.agentMemory.swapMax != null) {
+      text =
+        "[Slice]\n"
+        + optionalString (cfg.agentMemory.max != null) "MemoryMax=${cfg.agentMemory.max}\n"
+        + optionalString (cfg.agentMemory.swapMax != null) "MemorySwapMax=${cfg.agentMemory.swapMax}\n";
+    };
 
     home.sessionPath = ["${aiStackProfile}/bin"];
     home.packages = [updater];

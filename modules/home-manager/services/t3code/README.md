@@ -68,6 +68,20 @@ identity's credential files can replace the operator's under the same variable
 names. Login shells keep the operator's account. Since the
 link does not change, running instances pick this up at their next restart.
 
+## Memory
+
+`agentMemory.max` and `agentMemory.swapMax` limit all agent sessions of all
+instances together. T3 puts them in `app-t3code-agents.slice` and limits that
+to the host's memory less 4 GiB. The option limits the slice above it, so it
+holds whatever T3 sets. It is a drop-in that a deploy applies to running
+sessions without restarting them. The servers themselves are outside the slice,
+and so is anything an agent starts with `systemd-run --user` without
+`--slice=app-t3code-agents.slice`.
+
+```sh
+systemctl --user show app-t3code.slice -p MemoryCurrent -p MemoryMax
+```
+
 ## Additional instances
 
 `services.t3code.instances.<name>` runs another server as

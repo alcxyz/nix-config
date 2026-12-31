@@ -112,6 +112,14 @@ in {
     # Work projects get their own server, so they never mix with
     # personal projects in the sidebar.
     instances.bn.port = 3774;
+    # Several `nix` evaluations at once, up to 18 GiB each, filled the host's
+    # 62.3 GiB four times on 25 and 26 December 2026. CI and the nix-daemon
+    # may take 39.9 GiB (ADR-0108), so agents get about half. One large
+    # evaluation fits beside other work, two do not.
+    agentMemory = {
+      max = "32G";
+      swapMax = "4G";
+    };
     autoUpdate = {
       packageFlakeUri = "git+https://git.alc.xyz/alcxyz/nix-packages.git?ref=promoted";
     };

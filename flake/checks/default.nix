@@ -1078,6 +1078,10 @@ in {
     assert updaterUnit.Service.KillMode == "mixed";
     assert updaterUnit.Service.TimeoutStopSec == "45min";
     assert home.systemd.user.timers.t3code-auto-update.Timer.Persistent;
+    # The agents' memory limit is a drop-in. As a unit of Home Manager's, a
+    # changed slice would be restarted, and every agent with it.
+    assert home.xdg.configFile."systemd/user/app-t3code.slice.d/50-memory.conf".text == "[Slice]\nMemoryMax=32G\nMemorySwapMax=4G\n";
+    assert !(home.systemd.user.slices ? app-t3code);
       pkgs.runCommand "t3code-auto-update-contract" {nativeBuildInputs = [pkgs.diffutils pkgs.gnugrep pkgs.jq pkgs.python3];} ''
         config=$(grep -oE '/nix/store/[^ ]+-t3-update.json' ${updater})
         diff <(jq -S . ${expected}) <(jq -S . "$config")
