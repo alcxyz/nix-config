@@ -112,6 +112,12 @@ in {
     # Work projects get their own server, so they never mix with
     # personal projects in the sidebar.
     instances.bn.port = 3774;
+    # Programs such as tsc keep Node's compile cache in TMPDIR, and every
+    # `nix develop` has a new one. So each call wrote a cache that nothing read
+    # again, 14 GiB in three days. Without it they start as fast. One shared
+    # NODE_COMPILE_CACHE would save 35 ms a call, but turns the cache on for
+    # every Node program, which makes V8's test coverage less precise.
+    agentSessionVariables.NODE_DISABLE_COMPILE_CACHE = "1";
     # Several `nix` evaluations at once, up to 18 GiB each, filled the host's
     # 62.3 GiB four times on 25 and 26 December 2026. CI and the nix-daemon
     # may take 39.9 GiB (ADR-0108), so agents get about half. One large

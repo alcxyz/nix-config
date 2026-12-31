@@ -10,7 +10,14 @@
 # file, a listening socket or its working directory in it. The empty directory
 # stays, because a program that still runs may have it as TMPDIR, and is removed
 # after emptyMaxAgeDays more. This job reads the directories itself, so it cannot
-# leave that to systemd-tmpfiles. Linux only.
+# leave that to systemd-tmpfiles.
+#
+# `nix develop` also leaves an empty /tmp/nix-develop-PID-N behind, which held
+# only its start script. Those go after maxAgeDays.
+#
+# With claudeSessionMaxAgeDays it also removes what Claude Code keeps for a
+# session in /tmp/claude-UID/PROJECT/SESSION, by the same rules, once the
+# session's transcript has not changed for as long either. Linux only.
 {
   config,
   lib,
@@ -24,10 +31,12 @@
     runtimeInputs = [pkgs.coreutils pkgs.findutils pkgs.gnused];
     text = ''
       root=''${1:-/tmp}
+      claude_root="$root/claude-$(id -u)"
       max_age_minutes=$(( ${toString cfg.maxAgeDays} * 1440 ))
       empty_max_age_minutes=$(( ${toString cfg.emptyMaxAgeDays} * 1440 ))
       emptied=0
       removed=0
+      leftovers=0
       kept=0
       status=0
 
@@ -36,15 +45,20 @@
       # read. A socket shows its path only in /proc/net/unix.
       declare -A in_use=()
       while IFS= read -r path; do
-        case "$path" in
-          "$root"/nix-shell.*) ;;
-          *) continue ;;
-        esac
         rest=''${path#"$root"/}
-        in_use["$root/''${rest%%/*}"]=1
+        case "$path" in
+          "$root"/nix-shell.* | "$root"/nix-develop-*) in_use["$root/''${rest%%/*}"]=1 ;;
+          "$claude_root"/*/*)
+            rest=''${path#"$claude_root"/}
+            project=''${rest%%/*}
+            session=''${rest#*/}
+            in_use["$claude_root/$project/''${session%%/*}"]=1
+            ;;
+        esac
       done < <(
         find /proc/[0-9]*/fd /proc/[0-9]*/cwd -maxdepth 1 -type l \
-          -lname "$root/nix-shell.*" -printf '%l\n' 2>/dev/null || true
+          \( -lname "$root/nix-shell.*" -o -lname "$root/nix-develop-*" -o -lname "$claude_root/*" \) \
+          -printf '%l\n' 2>/dev/null || true
         sed -n 's|^[^/]*/|/|p' /proc/net/unix
       )
 
@@ -83,6 +97,62 @@
           -user "$(id -u)" -mmin "+$empty_max_age_minutes" -empty -print0
       )
 
+      while IFS= read -r -d "" dir; do
+        [ -z "''${in_use["$dir"]:-}" ] || continue
+        if rmdir -- "$dir"; then
+          leftovers=$(( leftovers + 1 ))
+        else
+          status=1
+        fi
+      done < <(
+        find "$root" -xdev -mindepth 1 -maxdepth 1 -type d \
+          -regextype posix-extended -regex '.*/nix-develop-[0-9]+-[0-9]+' \
+          -user "$(id -u)" -mmin "+$max_age_minutes" -empty -print0
+      )
+      ${lib.optionalString (cfg.claudeSessionMaxAgeDays != null) ''
+        session_max_age_minutes=$(( ${toString cfg.claudeSessionMaxAgeDays} * 1440 ))
+        sessions=0
+        # Sessions with a recent transcript, also those of a session's agents.
+        # Seeing none proves nothing, so no session is removed unless there are
+        # transcripts and all projects can be read, also behind symlinks. With
+        # -L, find gives the type l only to a symlink whose target is missing.
+        projects="$HOME/.claude/projects"
+        declare -A active=()
+        transcripts=$(mktemp)
+        trap 'rm -f "$transcripts"' EXIT
+        if [ -n "$(find -L "$projects" -mindepth 2 -name '*.jsonl' -print -quit)" ] \
+          && [ -z "$(find -L "$projects" -maxdepth 1 -type l -print -quit)" ] \
+          && find -L "$projects" -mindepth 2 -name '*.jsonl' \
+            -mmin "-$session_max_age_minutes" -printf '%P\n' > "$transcripts"; then
+          while IFS= read -r path; do
+            session=''${path#*/}
+            session=''${session%%/*}
+            active["''${session%.jsonl}"]=1
+          done < "$transcripts"
+          while IFS= read -r -d "" dir; do
+            [ -z "''${in_use["$dir"]:-}" ] && [ -z "''${active["''${dir##*/}"]:-}" ] || continue
+            if ! recent=$(find "$dir" -xdev -mindepth 1 -mmin "-$session_max_age_minutes" -print -quit) \
+              || [ -n "$recent" ]; then
+              continue
+            fi
+            if find "$dir" -xdev -delete; then
+              sessions=$(( sessions + 1 ))
+            else
+              echo "could not remove $dir" >&2
+              status=1
+            fi
+          done < <(
+            [ ! -d "$claude_root" ] || find "$claude_root" -xdev -mindepth 2 -maxdepth 2 -type d \
+              -regextype posix-extended -regex '.*/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' \
+              -user "$(id -u)" -mmin "+$session_max_age_minutes" -print0
+          )
+          echo "removed the temporary files of $sessions Claude sessions idle for ${toString cfg.claudeSessionMaxAgeDays} days"
+        else
+          echo "could not read Claude's transcripts, so its sessions are kept" >&2
+          status=1
+        fi
+      ''}
+      echo "removed $leftovers empty nix-develop directories"
       echo "emptied $emptied nix-shell directories unchanged for ${toString cfg.maxAgeDays} days, kept $kept in use or changed inside"
       echo "removed $removed directories empty for ${toString cfg.emptyMaxAgeDays} days"
       exit "$status"
@@ -102,6 +172,12 @@ in {
       type = lib.types.ints.positive;
       default = 10;
       description = "Remove directories that have been empty for this many days.";
+    };
+
+    claudeSessionMaxAgeDays = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = null;
+      description = "Remove the temporary files of Claude Code sessions in which nothing changed for this many days, transcript included. Null keeps them.";
     };
   };
 

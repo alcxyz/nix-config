@@ -432,7 +432,10 @@ in {
   };
 
   # Agents start hundreds of dev shells a day, and /tmp is on the system pool.
-  services.nix-shell-temp-trim.enable = true;
+  services.nix-shell-temp-trim = {
+    enable = true;
+    claudeSessionMaxAgeDays = 14;
+  };
 
   # The deck app beside T3: it reports the threads to the service that shows them
   # and relays credential approvals. Those pages are reached through this host's

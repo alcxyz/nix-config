@@ -25,7 +25,10 @@ else let
               default = {};
             };
           };
-          config.services.nix-shell-temp-trim.enable = true;
+          config.services.nix-shell-temp-trim = {
+            enable = true;
+            claudeSessionMaxAgeDays = 14;
+          };
         }
       ];
     }).config;
@@ -64,6 +67,37 @@ in
       mkdir "$root/nix-shell.empty-old" "$root/nix-shell.empty-young" "$root/nix-shell.empty-cwd"
       touch -d '9 days ago' "$root/nix-shell.empty-young"
 
+      # What nix develop leaves goes after two days, but only while empty.
+      mkdir "$root/nix-develop-1-0" "$root/nix-develop-2-0" "$root/nix-develop-3-0"
+      touch "$root/nix-develop-3-0/rc"
+      mkdir "$root/nix-develop-workspace"
+      touch -d '3 days ago' "$root/nix-develop-1-0" "$root/nix-develop-3-0/rc" "$root/nix-develop-3-0" \
+        "$root/nix-develop-workspace"
+
+      # session <number> <age of the files> <age of the transcript, or none>
+      claude="$root/claude-$(id -u)/project"
+      export HOME="$TMPDIR/home"
+      mkdir -p "$HOME/.claude/projects/project"
+      session() {
+        id="00000000-0000-0000-0000-00000000000$1"
+        mkdir -p "$claude/$id/scratchpad"
+        touch -d "$2" "$claude/$id/scratchpad/file"
+        touch -d '15 days ago' "$claude/$id/scratchpad" "$claude/$id"
+        [ "$3" = none ] || touch -d "$3" "$HOME/.claude/projects/project/$id.jsonl"
+      }
+      session 1 '15 days ago' '15 days ago'
+      session 2 '15 days ago' none
+      session 3 '15 days ago' '1 day ago'
+      session 4 '1 day ago' '15 days ago'
+      session 5 '15 days ago' '15 days ago'
+      session 6 '15 days ago' none
+      # An agent of session 6 wrote its own transcript lately.
+      mkdir -p "$HOME/.claude/projects/project/$id/subagents"
+      touch "$HOME/.claude/projects/project/$id/subagents/agent.jsonl"
+      mkdir -p "$claude/not-a-session"
+      touch "$claude/not-a-session/file"
+      touch -d '15 days ago' "$claude/not-a-session/file" "$claude/not-a-session"
+
       exec 9< "$root/nix-shell.open/cache/file"
       (cd "$root/nix-shell.cwd/cache" && exec sleep 600) &
       pids=$!
@@ -84,9 +118,51 @@ in
         "$root/nix-shell.socket/cache" "$root/nix-shell.socket"
       touch -d '11 days ago' "$root/nix-shell.empty-old" "$root/nix-shell.empty-cwd"
 
+      # Opened only now, so that the processes above do not inherit it.
+      exec 8< "$claude/00000000-0000-0000-0000-000000000005/scratchpad/file"
       ${script} "$root" | tee "$TMPDIR/run.log"
       grep -Fq 'emptied 2 nix-shell directories unchanged for 2 days, kept 4 ' "$TMPDIR/run.log"
       grep -Fxq 'removed 1 directories empty for 10 days' "$TMPDIR/run.log"
+
+      grep -Fxq 'removed 1 empty nix-develop directories' "$TMPDIR/run.log"
+      test ! -e "$root/nix-develop-1-0"
+      test -d "$root/nix-develop-2-0"
+      test -d "$root/nix-develop-workspace"
+      test -e "$root/nix-develop-3-0/rc"
+      grep -Fxq 'removed the temporary files of 2 Claude sessions idle for 14 days' "$TMPDIR/run.log"
+      for n in 1 2; do test ! -e "$claude/00000000-0000-0000-0000-00000000000$n"; done
+      for n in 3 4 5 6; do test -e "$claude/00000000-0000-0000-0000-00000000000$n/scratchpad/file"; done
+      test -e "$claude/not-a-session/file"
+
+      # Session 5 is idle now, but no session goes while the transcripts are
+      # missing, behind a dangling symlink, empty or without one project.
+      exec 8<&-
+      projects="$HOME/.claude/projects"
+      kept() {
+        if ${script} "$root"; then exit 1; fi
+        test -e "$claude/00000000-0000-0000-0000-000000000005/scratchpad/file"
+      }
+      mv "$projects" "$HOME/projects-away"
+      kept
+      ln -s "$HOME/nowhere" "$projects"
+      kept
+      rm "$projects"
+      mkdir "$projects"
+      kept
+      rmdir "$projects"
+      mv "$HOME/projects-away" "$projects"
+      ln -s "$HOME/nowhere" "$projects/other"
+      kept
+      rm "$projects/other"
+
+      # Transcripts behind symlinks protect their sessions too.
+      mv "$HOME/.claude/projects/project" "$HOME/project-away"
+      ln -s "$HOME/project-away" "$HOME/.claude/projects/project"
+      mv "$HOME/.claude/projects" "$HOME/projects-away"
+      ln -s "$HOME/projects-away" "$HOME/.claude/projects"
+      ${script} "$root"
+      for n in 3 4 6; do test -e "$claude/00000000-0000-0000-0000-00000000000$n/scratchpad/file"; done
+      test ! -e "$claude/00000000-0000-0000-0000-000000000005"
 
       for name in old 'with space'; do
         test -d "$root/nix-shell.$name"
