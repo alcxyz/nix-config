@@ -1199,11 +1199,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798699731,
-        "narHash": "sha256-byi2xWNxPQkEcRnBlwjM46mn4Cx5M5quDrzFCkHduQk=",
+        "lastModified": 1798720251,
+        "narHash": "sha256-y90z6AGhVJhntOo1kKpKWTrxdAFIB45aQqBQA02FnH4=",
         "ref": "dev",
-        "rev": "17489ac7cc4dec336b1893cc1e6daaf56d083511",
-        "revCount": 1122,
+        "rev": "bbae697ecc4b72461debbd7ce969ae9105c1fd5b",
+        "revCount": 1123,
         "type": "git",
         "url": "https://git.alc.xyz/alcxyz/nix-packages.git"
       },
@@ -1221,11 +1221,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798727613,
-        "narHash": "sha256-iKoetV7g1A0sJHguT8Q+TxKPIb7g6bvqryW0g+FlzS8=",
+        "lastModified": 1798740793,
+        "narHash": "sha256-OsyAilbpATJgh7OYPpLohn6cTIy0J4ofU8g/vNHFBXo=",
         "ref": "dev",
-        "rev": "7d6e594ce8e997cefcd040cab30cc9428b9c2409",
-        "revCount": 1324,
+        "rev": "5d6bcf1dc40abf83862392ab7bb52b68e5ee033d",
+        "revCount": 1325,
         "type": "git",
         "url": "https://git.alc.xyz/alcxyz/nix-secrets.git"
       },
