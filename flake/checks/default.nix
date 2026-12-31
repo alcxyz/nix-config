@@ -654,6 +654,16 @@ in {
       pkgs.runCommand "xyz-nix-daemon-memory-contract" {} ''
         touch "$out"
       '';
+  hang-recovery-contract = let
+    hosts = lib.genAttrs ["xev" "xyz"] (host: self.nixosConfigurations.${host}.config);
+  in
+    # These hosts run unattended work: they restart after a panic or a hang.
+    assert hosts.xev.systemd.settings.Manager.RuntimeWatchdogSec == "1min";
+    assert hosts.xyz.systemd.settings.Manager.RuntimeWatchdogSec == "2min";
+    assert lib.all (host: host.boot.kernel.sysctl."kernel.panic" == 10) (lib.attrValues hosts);
+      pkgs.runCommand "hang-recovery-contract" {} ''
+        touch "$out"
+      '';
   container-netns-contract = import ./container-netns.nix {inherit k3sHosts lib pkgs;};
   flannel-source-contract = import ./flannel-source.nix {inherit k3sHosts lib pkgs;};
 

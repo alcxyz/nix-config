@@ -100,6 +100,13 @@ in {
     options zfs zfs_arc_max=17179869184
   '';
 
+  # Agents and CI run here with nobody at the desk. Restart after a kernel panic,
+  # and when systemd has not answered the hardware watchdog for two minutes,
+  # instead of hanging until someone presses the button. Longer than on xev,
+  # since a desktop can stall under load and still recover.
+  systemd.settings.Manager.RuntimeWatchdogSec = "2min";
+  boot.kernel.sysctl."kernel.panic" = 10;
+
   systemd.services.bluetooth-keyboard-reconnect = {
     description = "Reconnect trusted Bluetooth keyboards";
     after = ["bluetooth.service"];
