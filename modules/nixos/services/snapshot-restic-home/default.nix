@@ -12,6 +12,9 @@
   excludeFile = pkgs.writeText "snapshot-restic-home-excludes" (
     lib.concatMapStringsSep "\n" (pattern: "${backupPath}${pattern}") cfg.excludePatterns + "\n"
   );
+  sourcePath = "${cfg.sourceMountPoint}/${cfg.sourceRelativePath}";
+  nestedPaths = lib.attrNames cfg.nestedDatasets;
+  pool = dataset: builtins.head (lib.splitString "/" dataset);
   resticEnvironment = ''
     export RESTIC_REPOSITORY=${lib.escapeShellArg repositoryPath}
     export RESTIC_PASSWORD_FILE=${lib.escapeShellArg cfg.passwordFile}
@@ -105,31 +108,58 @@
       exec 9>/run/lock/snapshot-restic-home.lock
       flock 9
 
-      snapshot_dataset=${lib.escapeShellArg cfg.sourceDataset}
-      snapshot_mountpoint=${lib.escapeShellArg cfg.sourceMountPoint}
+      # The source dataset, then the datasets mounted below the source path.
+      datasets=(${lib.escapeShellArg cfg.sourceDataset})
+      mountpoints=(${lib.escapeShellArg cfg.sourceMountPoint})
+      nested_paths=("")
+      incomplete=false
+      add_nested() {
+        local path=$1 dataset=$2 mountpoint=${lib.escapeShellArg sourcePath}/$1 mounted
+        # Without its dataset the place may still hold files, but not the right ones.
+        mounted="$(findmnt -rn -o SOURCE --mountpoint "$mountpoint" || true)"
+        if [ "$mounted" = "$dataset" ]; then
+          datasets+=("$dataset")
+          mountpoints+=("$mountpoint")
+          nested_paths+=("$path")
+        else
+          echo "$dataset is not mounted at $mountpoint, so its files are not in this backup" >&2
+          incomplete=true
+        fi
+      }
+      ${lib.concatMapStringsSep "\n" (path: "add_nested ${lib.escapeShellArgs [path cfg.nestedDatasets.${path}]}") nestedPaths}
       destroy_attempts=5
       destroy_retry_delay=3
       ${builtins.readFile ./snapshot-cleanup.sh}
 
       snapshot_name="restic-$(date -u +%Y%m%dT%H%M%SZ)-$$"
-      snapshot="$snapshot_dataset@$snapshot_name"
-      snapshot_path="$snapshot_mountpoint/.zfs/snapshot/$snapshot_name"/${lib.escapeShellArg cfg.sourceRelativePath}
+      snapshot_path="''${mountpoints[0]}/.zfs/snapshot/$snapshot_name"/${lib.escapeShellArg cfg.sourceRelativePath}
       bind_path=${lib.escapeShellArg backupPath}
       snapshot_created=false
       bind_mounted=false
       sweep_failed=false
+
+      # Run a function of snapshot-cleanup.sh for every dataset.
+      for_each_dataset() {
+        local index failed=0
+        for index in "''${!datasets[@]}"; do
+          snapshot_dataset=''${datasets[$index]}
+          snapshot_mountpoint=''${mountpoints[$index]}
+          "$@" || failed=1
+        done
+        return "$failed"
+      }
 
       # A failed snapshot cleanup must fail the unit so it is noticed.
       cleanup() {
         status=$?
         trap - EXIT INT TERM
         if [ "$bind_mounted" = true ]; then
-          umount "$bind_path" || true
+          umount -R "$bind_path" || true
         fi
-        if [ "$snapshot_created" = true ] && ! destroy_snapshot "$snapshot_name"; then
+        if [ "$snapshot_created" = true ] && ! for_each_dataset destroy_snapshot "$snapshot_name"; then
           [ "$status" -ne 0 ] || status=1
         fi
-        if [ "$sweep_failed" = true ]; then
+        if [ "$sweep_failed" = true ] || [ "$incomplete" = true ]; then
           [ "$status" -ne 0 ] || status=1
         fi
         exit "$status"
@@ -142,13 +172,14 @@
       # today's backup.
       # A killed run can leave its bind mount behind, keeping its snapshot busy.
       while mountpoint -q "$bind_path"; do
-        umount "$bind_path"
+        umount -R "$bind_path"
       done
-      if ! sweep_leftover_snapshots; then
+      if ! for_each_dataset sweep_leftover_snapshots; then
         sweep_failed=true
       fi
 
-      zfs snapshot -o "$snapshot_owner_property=true" "$snapshot"
+      # One command takes all snapshots at the same moment.
+      zfs snapshot -o "$snapshot_owner_property=true" "''${datasets[@]/%/@$snapshot_name}"
       snapshot_created=true
       if [ ! -d "$snapshot_path" ]; then
         echo "snapshot source path is unavailable" >&2
@@ -159,11 +190,29 @@
       mount --bind "$snapshot_path" "$bind_path"
       bind_mounted=true
       mount -o remount,bind,ro "$bind_path"
+      for index in "''${!datasets[@]}"; do
+        [ "$index" -ne 0 ] || continue
+        nested="$bind_path/''${nested_paths[$index]}"
+        # A symlink on the way would put this mount over the live files.
+        if [ "$(realpath -e "$nested" || true)" != "$nested" ]; then
+          echo "$nested is not a directory within the snapshot, so ''${datasets[$index]} is not in this backup" >&2
+          incomplete=true
+          continue
+        fi
+        mount --bind "''${mountpoints[$index]}/.zfs/snapshot/$snapshot_name" "$nested"
+        mount -o remount,bind,ro "$nested"
+      done
 
+      # An incomplete backup has its own tag, so that the retention below never
+      # keeps it in place of a complete one.
+      tag=home
+      if [ "$incomplete" = true ]; then
+        tag=home-incomplete
+      fi
       restic backup "$bind_path" \
         --host ${lib.escapeShellArg cfg.backupHost} \
-        --tag home \
-        --one-file-system \
+        --tag "$tag" \
+        ${lib.optionalString (nestedPaths == []) "--one-file-system"} \
         --exclude-caches \
         --exclude-file ${excludeFile} \
         --skip-if-unchanged
@@ -174,6 +223,10 @@
         --keep-daily ${toString cfg.retention.daily} \
         --keep-weekly ${toString cfg.retention.weekly} \
         --keep-monthly ${toString cfg.retention.monthly}
+      restic forget \
+        --host ${lib.escapeShellArg cfg.backupHost} \
+        --tag home-incomplete \
+        --keep-last 2
     '';
   };
   maintenanceScript = pkgs.writeShellApplication {
@@ -257,6 +310,19 @@ in {
       type = lib.types.str;
       description = "Path within the source dataset to back up.";
     };
+    nestedDatasets = lib.mkOption {
+      type = lib.types.attrsOf lib.types.str;
+      default = {};
+      example = {".local/share/app" = "tank/app";};
+      description = ''
+        ZFS datasets mounted below the source path, by their path relative to
+        it and on the same pool as the source. They are backed up in that
+        place, from snapshots taken at the same moment as the source's. If one
+        is not mounted, the rest is backed up under the tag home-incomplete
+        and the service fails. A dataset mounted below the source path and
+        missing here is left out without a warning.
+      '';
+    };
     repositoryDataset = lib.mkOption {
       type = lib.types.str;
       description = "Encrypted ZFS dataset used for the local Restic repository.";
@@ -306,6 +372,13 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = lib.all (dataset: pool dataset == pool cfg.sourceDataset) (lib.attrValues cfg.nestedDatasets);
+        message = "services.snapshot-restic-home.nestedDatasets must be on the pool of sourceDataset, because ZFS takes the snapshots of one pool at the same moment.";
+      }
+    ];
+
     systemd.services.snapshot-restic-home-prepare = {
       description = "Prepare the encrypted local Restic home repository";
       after = ["zfs-mount.service"];
