@@ -37,7 +37,7 @@ shellcheck --shell=bash users/alc/linux/xyz/desktop-scripts/{mail-workspace,clos
 } | shellcheck --shell=bash -
 # Check the tea module's script bodies with the bindings default.nix puts
 # before them; each body uses only some of them.
-for body in tea-with-token-file ensure-login; do
+for body in tea-with-token-file gt-with-token-file ensure-login; do
   {
     printf '%s\n' tea_bin=tea tea_url=url tea_login=login tea_ssh_host=host tea_config_home=.config
     cat "modules/home-manager/programs/tea/$body.sh"

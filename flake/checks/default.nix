@@ -899,12 +899,14 @@ in {
     bash scripts/checks/test-t3code-preview-browser-link.sh
   '';
 
-  tea-wrapper-contract = mkRepoCheck "tea-wrapper-contract" [pkgs.bash pkgs.coreutils pkgs.diffutils pkgs.gnugrep pkgs.yq-go] ''
+  tea-wrapper-contract = mkRepoCheck "tea-wrapper-contract" [pkgs.bash pkgs.coreutils pkgs.curl pkgs.diffutils pkgs.gnugrep pkgs.jq pkgs.python3 pkgs.yq-go] ''
     bash scripts/checks/test-tea-wrapper.sh
+    python3 scripts/checks/test-gt-wrapper.py
   '';
 
-  # Runs T3's own login matching against the login xyz's activation keeps,
-  # so a T3 update that breaks its PR lookups fails package promotion (#704).
+  # Runs T3's own login matching against the managed gt's answers, so a T3
+  # update that breaks its PR lookups fails package promotion (#704). T3 before
+  # 0.1.19 is a tree of scripts and uses the login xyz's activation keeps.
   # It reads T3 from the AI stack bundle that xyz's auto-update installs.
   t3code-forgejo-login-contract = let
     homeConfiguration = self.homeConfigurations.alc-xyz;
@@ -916,17 +918,24 @@ in {
       "tea_ssh_host=${lib.escapeShellArg home.programs.tea.login.sshHost}"
       "tea_config_home=.config"
     ];
+    gt = lib.findFirst (package: lib.getName package == "gt") null home.home.packages;
   in
     mkRepoCheck "t3code-forgejo-login-contract" [pkgs.coreutils pkgs.diffutils pkgs.nodejs pkgs.tea pkgs.yq-go] ''
-      export HOME="$TMPDIR/home" XDG_CONFIG_HOME="$TMPDIR/config"
-      {
-        printf '%s\n' ${lib.escapeShellArgs ensureLoginHeader}
-        cat modules/home-manager/programs/tea/ensure-login.sh
-      } >"$TMPDIR/ensure-login"
-      bash "$TMPDIR/ensure-login"
-      tea login list --output json >"$TMPDIR/logins.json"
-      node scripts/checks/test-t3code-forgejo-login.mjs ${homeConfiguration.pkgs.ai-stack-upstream} "$TMPDIR/logins.json" \
-        ${lib.escapeShellArgs [home.programs.tea.login.name home.programs.tea.url home.programs.tea.login.sshHost]}
+      if [ -e ${homeConfiguration.pkgs.ai-stack-upstream}/libexec/t3code/server/t3 ]; then
+        echo unused >"$TMPDIR/token"
+        FORGEJO_API_TOKEN_FILE="$TMPDIR/token" node scripts/checks/test-t3code-forgejo-gt.mjs \
+          ${homeConfiguration.pkgs.ai-stack-upstream} ${gt}/bin/gt ${lib.escapeShellArgs [home.programs.tea.url home.programs.tea.login.sshHost]}
+      else
+        export HOME="$TMPDIR/home" XDG_CONFIG_HOME="$TMPDIR/config"
+        {
+          printf '%s\n' ${lib.escapeShellArgs ensureLoginHeader}
+          cat modules/home-manager/programs/tea/ensure-login.sh
+        } >"$TMPDIR/ensure-login"
+        bash "$TMPDIR/ensure-login"
+        tea login list --output json >"$TMPDIR/logins.json"
+        node scripts/checks/test-t3code-forgejo-login.mjs ${homeConfiguration.pkgs.ai-stack-upstream} "$TMPDIR/logins.json" \
+          ${lib.escapeShellArgs [home.programs.tea.login.name home.programs.tea.url home.programs.tea.login.sshHost]}
+      fi
     '';
 
   # Producer parity tests run when building the actual consumer-selected package.

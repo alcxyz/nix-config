@@ -10,16 +10,23 @@
 # A set variable whose file is missing, unreadable or empty is an error: tea
 # then does not run, rather than fall back to another account's login.
 #
-# T3 Code's Forgejo integration only uses stored logins: it matches one from
+# T3 Code reaches Forgejo through fj, whose key file would hold the token in
+# plain text, or through gt, Gitea's successor of tea. Next to the wrapper this
+# module therefore installs a gt that answers exactly T3's calls from the token
+# file: the instance and its SSH host, which T3 matches against a repository's
+# remote, and API requests. It cannot name the token's user without asking the
+# server, so T3 needs repositories as owner/repo. The
+# t3code-forgejo-login-contract check runs T3's own matching against its
+# answers, so a T3 update that changes them fails package promotion.
+#
+# T3 Code before 0.1.19 used tea's stored logins instead: it matched one from
 # `tea login list` against the repository remote and passes it with `--login`.
 # Activation therefore keeps a stored login for the instance in tea's config
 # with its URL and SSH host, adding no token, and the wrapper drops
 # `--login <that login>` whenever it has the token, so T3's calls use the
 # environment login too (#704). While the token file is set, naming that login
 # therefore no longer selects it; unset FORGEJO_API_TOKEN_FILE to use a token
-# stored in it. The t3code-forgejo-login-contract check runs
-# T3's own matching against that login, so a T3 update that changes it fails
-# package promotion.
+# stored in it.
 #
 # tea builds the environment login without a username: give repositories as
 # owner/repo rather than a bare name, and expect commands scoped to the login's
@@ -47,6 +54,15 @@
       tea_url=${lib.escapeShellArg cfg.url}
       tea_login=${lib.escapeShellArg cfg.login.name}
       ${builtins.readFile ./tea-with-token-file.sh}
+    '';
+  };
+  gtWithTokenFile = pkgs.writeShellApplication {
+    name = "gt";
+    runtimeInputs = with pkgs; [coreutils curl jq];
+    text = ''
+      tea_url=${lib.escapeShellArg cfg.url}
+      tea_ssh_host=${lib.escapeShellArg cfg.login.sshHost}
+      ${builtins.readFile ./gt-with-token-file.sh}
     '';
   };
   ensureLogin = pkgs.writeShellApplication {
@@ -97,7 +113,7 @@ in {
         type = lib.types.str;
         default = urlHost;
         defaultText = lib.literalExpression "the host of programs.tea.url";
-        description = "SSH host of the instance's Git remotes, which T3 Code matches against the stored login.";
+        description = "SSH host of the instance's Git remotes, which T3 Code matches against a repository's remote.";
       };
     };
   };
@@ -105,7 +121,7 @@ in {
   # hiPrio: the wrapper wins over pkgs.tea from the package sets, whose
   # completions and other files still apply.
   config = lib.mkIf (cfg.tokenFile != null) {
-    home.packages = [(lib.hiPrio teaWithTokenFile)];
+    home.packages = [(lib.hiPrio teaWithTokenFile) gtWithTokenFile];
 
     home.activation.teaManagedLogin = lib.hm.dag.entryAfter ["writeBoundary"] ''
       run ${ensureLogin}/bin/tea-ensure-login
