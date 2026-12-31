@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-09-30
-**Amended:** 2026-10-30
+**Amended:** 2026-12-31
 **History:** [replaced text](archive/0077-ai-stack-profile-outside-home-manager-history.md)
 **Applies to:** `modules/home-manager/services/t3code/`, nix-packages `ai-stack-*` outputs
 
@@ -31,29 +31,29 @@ without running Home Manager activation.
 
 - nix-packages exports the `ai-stack-upstream` bundle. It contains the T3
   wrapper, which pins its providers, plus `claude-code`, `codex-cli` and
-  `codex-app-server` for interactive use. Only the upstream channel is
-  managed: the T3 Code fork channels were retired on 2026-10-08 (nix-packages
-  ADR-0005). With the profile the channel is read from the bundle's
-  `ai-stack-<channel>` store name; hosts without the updater record it in the
-  channel state file. Moving off a retired fork channel counts as a channel
-  change, not a downgrade.
-- `t3code-auto-update` follows the nix-packages branch moved by local package
+  `codex-app-server` for interactive use.
+- `t3code-auto-update` runs [t3-update](https://git.alc.xyz/alcxyz/nix-packages/src/branch/dev/tools/t3-update/README.md)
+  from nix-packages. It follows the nix-packages branch moved by local package
   promotion, normally `promoted` ([ADR-0080](0080-promoted-package-ref.md)),
-  pins its current revision for each run, builds the bundle against the
-  running system's nixpkgs ([ADR-0104](0104-ai-stack-on-system-nixpkgs.md))
-  into the profile, and restarts `t3code.service` only through the idle-session and downgrade
-  guards. It never activates Home Manager.
+  and builds the bundle against the running system's nixpkgs
+  ([ADR-0104](0104-ai-stack-on-system-nixpkgs.md)). It never activates Home
+  Manager.
+- An update stops the servers only while none of them has live work, and copies
+  their databases first, because T3 changes them in ways that an older version
+  cannot read. If a server does not come up on the new version, it stops there
+  and changes nothing more until a person decides. It never puts that copy
+  back itself, because that drops everything the servers accepted since the
+  update.
+- The updater is one Go program for every host with T3 Code servers, with a
+  configuration file per host. The module here only writes that file and the
+  units.
 - Home Manager keeps the stable parts: the service unit (which runs
   `<profile>/bin/t3`), provider settings, and the profile on `PATH`. Activation
-  seeds the profile from Home Manager's own locked nix-packages only when the
-  profile is missing or the selected channel changed; it never replaces a
-  profile the updater has moved forward.
-- Home Manager activation never restarts T3 for a package update. A change to
-  the service's command line (for example the session environment wrapper
-  from #689) does need a restart: activation then writes the restart marker
-  without blocking, and the apply step restarts the running instances once
-  the idle guard allows it, or at a later activation.
-- Hosts without the updater keep installing these packages through Home
+  seeds the profile from Home Manager's own locked nix-packages only when it is
+  missing.
+- Home Manager activation never restarts T3. A changed unit takes effect at the
+  next update, which comes almost every day, or at a restart by hand.
+- Hosts without T3 Code servers keep installing these packages through Home
   Manager.
 
 ## Alternatives Considered
@@ -66,6 +66,10 @@ without running Home Manager activation.
   timer into an unattended Home Manager deploy of unreviewed configuration.
 - **Deploy Home Manager as a NixOS module**: keeps system and Home Manager in
   step, but does nothing for fast provider delivery and restructures every host.
+- **Shell scripts in the module**: what this used until 2026-12-31. The guards,
+  the switch and the restart after a deploy were five scripts that shared state
+  through marker files, copied no database, and could not be used on hosts
+  whose servers are system services.
 - **A separate repository for the AI stack**: nix-packages already provides
   isolated packaging, CI, and promotion. Another lock and promotion step adds
   cost without isolating anything further.
@@ -78,9 +82,9 @@ with up to 30 minutes of randomized delay by default; xyz's private
 configuration runs it hourly at minute 45 with up to 10 minutes of delay. The
 bundle's nixpkgs must match the system's: the T3 desktop app launched from the
 profile loads the system's graphics driver, so ADR-0104 builds the bundle
-against the running system's nixpkgs. The profile keeps its own generations, so
-`nix-env --profile ~/.local/state/nix/profiles/ai-stack --rollback` undoes a bad
-update.
+against the running system's nixpkgs. A plain rollback of the profile does not
+undo an update, because the databases have moved on: the updater's copy belongs
+to it.
 
 The profile participates in the guarded generation retention from
 [ADR-0013](0013-safe-nix-gc-no-generation-deletion.md). Its rollback history is
@@ -90,7 +94,7 @@ profiles; frequent unattended updates must not retain every historical bundle.
 Other nix-packages tools (Ghostty, Zen and so on) update only when Home
 Manager is deployed, instead of riding along with provider updates. The
 running AI versions can differ from what a fresh Home Manager build would seed;
-the updater and its downgrade guard own the profile after seeding. The
+the updater owns the profile after seeding. The
 nixpkgs skew guard (6c42f109) that refused activation across a skew was
 removed with the snapshot activation it protected. The macOS host does not use
 the profile: it installs T3 Code as the `t3-code@nightly` Homebrew cask, which

@@ -2,16 +2,17 @@
 
 **Status:** Accepted
 **Date:** 2026-11-02
+**Amended:** 2026-12-31
 **History:** [Previous decision text](archive/0104-ai-stack-on-system-nixpkgs-history.md)
 **Applies to:** `flake.nix` (`nix-packages` input), `modules/home-manager/services/t3code/` (`t3code-auto-update`); amends [ADR-0077](0077-ai-stack-profile-outside-home-manager.md)
 
 ## Context
 
-nix-packages has two nixpkgs inputs: `nixpkgs` (`nixos-25.05`) and
-`nixpkgs-unstable`, which T3 Code, herdr and forgejo-runner-cancellation build
+nix-packages had two nixpkgs inputs: `nixpkgs` (`nixos-25.05`) and
+`nixpkgs-unstable`, which T3 Code, herdr and forgejo-runner-cancellation built
 on. nix-config made only the first follow its own nixpkgs, and the AI stack
 profile (ADR-0077) was built from nix-packages' `promoted` ref with
-nix-packages' own lock. That lock only moves by hand, and on 2026-10-30
+nix-packages' own lock. That lock only moved by hand, and on 2026-10-30
 `nixpkgs-unstable` was still the 2026-07-08 revision.
 
 ADR-0077 accepted this because nothing in the bundle loaded system graphics
@@ -27,6 +28,10 @@ software (nix-config #901). A one-off bump of nix-packages' lock fixed it
 What nix-packages delivers to a host is built with that host's nixpkgs, not
 with nix-packages' own lock.
 
+- nix-packages has one nixpkgs, locked at the revision in nix-config's lock.
+  Its daily update run moves it (nix-packages #942), so its own CI tests what
+  the hosts build. `nixpkgs-unstable` is an alias for consumers that override
+  both names.
 - nix-config consumes nix-packages with **both** nixpkgs inputs following its
   own `nixpkgs`. Packages in home profiles, the profile's seed bundle and the
   promoter's consumer verification and configuration gate (ADR-0080) all use
@@ -34,11 +39,10 @@ with nix-packages' own lock.
 - `t3code-auto-update` builds the bundle with nix-packages' `nixpkgs` and
   `nixpkgs-unstable` overridden by the **running system's** nixpkgs, which
   NixOS records in the system flake registry (`/etc/nix/registry.json`, id
-  `nixpkgs`, a store path). A host without that entry refuses the update with
-  exit 76, which systemd does not retry before the next timer run, instead of
-  building against another nixpkgs.
-- Owned flakes' own locks (nix-packages, pandora, nix-secrets and the other
-  owned inputs) get no scheduled bump. Every owned input nix-config consumes
+  `nixpkgs`, a store path). On a host without that entry the update fails until
+  the next timer run, instead of building against another nixpkgs.
+- The other owned flakes' own locks (pandora, nix-secrets and the other owned
+  inputs) get no scheduled bump. Every owned input nix-config consumes
   follows its `nixpkgs`, except the `bivrost` and `work` inputs, which follow
   the deliberately pinned `nixpkgs-azure-cli`. A source-built provider helper
   also uses an independent, commit-pinned build toolchain, including its matching
@@ -67,8 +71,8 @@ with nix-packages' own lock.
 
 The bundle's glibc and libraries match the system's after each updater run.
 A NixOS switch to a new nixpkgs makes the next run (hourly on xyz) build a new
-bundle even when `promoted` has not moved, and switch to it through the usual
-idle and downgrade guards. Until then the profile still holds the bundle built
+bundle even when `promoted` has not moved, and switch to it like to a new
+version. Until then the profile still holds the bundle built
 for the previous system.
 
 nix-packages' packages must build with both its own lock (its CI and the
@@ -80,10 +84,10 @@ nix-packages, as nix-packages #701 adapted T3 Code to nixpkgs splitting
 builds with nix-config's lock but not with an older running system makes the
 updater fail until that host is deployed.
 
-The updater builds against nixpkgs revisions nix-packages' CI did not use, so
-its T3 Code builds are local; when nix-config's lock matches the system, the
-promoter's consumer verification has already built the same derivations.
-nix-packages' own `nixpkgs-unstable` and `nixpkgs` locks no longer reach any
+The updater builds against the running system's nixpkgs, which can be older
+than the one nix-packages' CI used, so its T3 Code builds are local; when
+nix-config's lock matches the system, the promoter's consumer verification has
+already built the same derivations. nix-packages' own `nixpkgs` lock reaches no
 host. The updater therefore needs a NixOS host built from the flake; the macOS
 host does not use the profile and installs T3 Code as a Homebrew cask
 (ADR-0077).

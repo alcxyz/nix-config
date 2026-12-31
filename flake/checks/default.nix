@@ -1001,150 +1001,99 @@ in {
         touch "$out"
       '';
 
+  # The updater itself is tested in nix-packages. This checks what the module
+  # tells it and systemd.
   t3code-auto-update-contract = let
-    home = self.homeConfigurations.alc-xyz;
-    upstreamHome = home.extendModules {
-      modules = [
+    home = self.homeConfigurations.alc-xyz.config;
+    homeDirectory = home.home.homeDirectory;
+    profile = "${homeDirectory}/.local/state/nix/profiles/ai-stack";
+    units = home.systemd.user.services;
+    updaterUnit = units.t3code-auto-update;
+    updater = lib.head (lib.splitString " " (lib.head updaterUnit.Service.ExecStart));
+    findPackage = name: lib.findFirst (package: lib.getName package == name) null home.home.packages;
+    claudeSettingsActivation = pkgs.writeText "claude-statusline-activation" home.home.activation.claudeStatusline.data;
+    # Every instance starts through the session environment wrapper (#689).
+    sessionEnvLink = "${homeDirectory}/.local/state/t3code/bin/t3code-session-env";
+    sessionEnv = home.home.file.${sessionEnvLink}.source;
+    sessionVariables = "${home.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh";
+    commands = lib.mapAttrs (name: _: lib.head units.${name}.Service.ExecStart) {
+      t3code = {};
+      t3code-bn = {};
+    };
+    command = port: baseDir: "${sessionEnvLink} ${profile}/bin/t3 serve --host 0.0.0.0 --port ${toString port} --base-dir ${homeDirectory}/${baseDir}";
+    expected = (pkgs.formats.json {}).generate "expected.json" {
+      user = true;
+      flake = "git+https://git.alc.xyz/alcxyz/nix-packages.git?ref=promoted";
+      bundle = "ai-stack-upstream";
+      inherit profile;
+      backupDir = "${homeDirectory}/.local/state/t3-update";
+      restartLog = "${homeDirectory}/.local/state/t3code/managed-restarts.log";
+      settleSeconds = 10;
+      instances = [
         {
-          services.t3code.package = lib.mkForce home.config.services.t3code.package;
-          # The legacy restart guard applies only without the ai-stack profile.
-          services.t3code.autoUpdate.enable = lib.mkForce false;
+          unit = "t3code.service";
+          baseDir = "${homeDirectory}/.t3";
+          url = "http://127.0.0.1:3773";
+        }
+        {
+          unit = "t3code-bn.service";
+          baseDir = "${homeDirectory}/.t3-bn";
+          url = "http://127.0.0.1:3774";
         }
       ];
     };
-    t3Unit = self.homeConfigurations.alc-xyz.config.systemd.user.services.t3code.Unit;
-    bnService = home.config.systemd.user.services.t3code-bn.Service;
-    unit = self.homeConfigurations.alc-xyz.config.systemd.user.services.t3code-auto-update.Unit;
-    service = self.homeConfigurations.alc-xyz.config.systemd.user.services.t3code-auto-update.Service;
-    timer = self.homeConfigurations.alc-xyz.config.systemd.user.timers.t3code-auto-update.Timer;
-    updater = builtins.head service.ExecStart;
-    guard = lib.removePrefix "run " upstreamHome.config.home.activation.t3codeRestartGuard.data;
-    applyManagedUnit = self.homeConfigurations.alc-xyz.config.home.activation.t3codeApplyManagedUnit.data;
-    switcher = "${lib.head (lib.filter (p: lib.hasInfix "t3code-ai-stack-switch" (toString p)) home.config.home.packages)}/bin/t3code-ai-stack-switch";
-    restartNotice = "${lib.head (lib.filter (p: lib.hasInfix "t3code-restart-notice" (toString p)) home.config.home.packages)}/bin/t3code-restart-notice";
-    claudeSettingsActivation = pkgs.writeText "claude-statusline-activation" home.config.home.activation.claudeStatusline.data;
-    # Every instance starts through the session environment wrapper (#689).
-    sessionEnvLink = lib.head (lib.splitString " " (lib.head home.config.systemd.user.services.t3code.Service.ExecStart));
-    sessionEnv = home.config.home.file.${sessionEnvLink}.source;
-    sessionVariables = "${home.config.home.sessionVariablesPackage}/etc/profile.d/hm-session-vars.sh";
-    scheduleUnitRestart = pkgs.writeText "t3code-schedule-unit-restart" home.config.home.activation.t3codeScheduleUnitRestart.data;
-    fakeT3 = version:
-      pkgs.runCommand "t3code-${version}" {} ''
-        mkdir -p $out/bin
-        touch $out/bin/t3
-      '';
-    fakeStack = channel: version:
-      pkgs.runCommand "ai-stack-${channel}" {} ''
-        mkdir -p $out/bin
-        ln -s ${fakeT3 version}/bin/t3 $out/bin/t3
-      '';
   in
-    assert lib.all (unit: lib.hasPrefix "${sessionEnvLink} ${home.config.home.homeDirectory}/.local/state/nix/profiles/ai-stack/bin/t3 serve " (lib.head home.config.systemd.user.services.${unit}.Service.ExecStart)) ["t3code" "t3code-bn"];
-    # The units name a stable link, so rebuilding the wrapper restarts nothing.
-    assert sessionEnvLink == "${home.config.home.homeDirectory}/.local/state/t3code/bin/t3code-session-env";
-    assert lib.hasPrefix "/nix/store/" "${sessionEnv}";
-    assert home.config.home.sessionVariables ? FORGEJO_API_TOKEN_FILE;
-    assert !(home.config.home.activation ? t3codeRestartGuard);
-    assert !(upstreamHome.config.home.activation ? t3codeScheduleUnitRestart);
-    assert t3Unit.X-RestartIfChanged == false;
-    assert lib.hasSuffix " serve --host 0.0.0.0 --port 3774 --base-dir ${home.config.home.homeDirectory}/.t3-bn" (lib.head bnService.ExecStart);
+    assert commands
+    == {
+      t3code = command 3773 ".t3";
+      t3code-bn = command 3774 ".t3-bn";
+    };
+    assert home.home.sessionVariables ? FORGEJO_API_TOKEN_FILE;
+    # A deploy restarts neither T3 nor an update that is under way.
+    assert lib.all (name: !units.${name}.Unit.X-RestartIfChanged) ["t3code" "t3code-bn" "t3code-auto-update"];
     # Every instance links the profile's preview browser into its own base
     # directory, and a failing link step never blocks the instance (ADR-0092).
     assert lib.all ({
       unit,
       baseDir,
     }: let
-      pre = home.config.systemd.user.services.${unit}.Service.ExecStartPre;
+      pre = units.${unit}.Service.ExecStartPre;
     in
       lib.hasPrefix "-/nix/store/" pre
-      && lib.hasSuffix "/bin/t3code-link-preview-browser ${home.config.home.homeDirectory}/.local/state/nix/profiles/ai-stack/libexec/t3code/preview-browser ${baseDir}" pre) [
+      && lib.hasSuffix "/bin/t3code-link-preview-browser ${profile}/libexec/t3code/preview-browser ${homeDirectory}/${baseDir}" pre) [
       {
         unit = "t3code";
-        baseDir = "${home.config.home.homeDirectory}/.t3";
+        baseDir = ".t3";
       }
       {
         unit = "t3code-bn";
-        baseDir = "${home.config.home.homeDirectory}/.t3-bn";
+        baseDir = ".t3-bn";
       }
     ];
-    assert unit.X-RestartIfChanged == false;
-    assert service.Restart == "on-failure";
-    assert service.RestartForceExitStatus == "75";
-    assert service.RestartPreventExitStatus == "76";
-    assert timer.Persistent;
-      pkgs.runCommand "t3code-auto-update-contract" {nativeBuildInputs = [pkgs.gnugrep pkgs.python3];} ''
-        python3 ${../../modules/home-manager/services/t3code/test-channel-guard.py} ${lib.escapeShellArg (lib.removeSuffix "\n" guard)}
-        # The restart guard counts live turns and background work in the V2
-        # database (#575); the switcher's idle check is the shared entry point.
-        idle_check=$(grep -oE '/nix/store/[^ ]+/bin/t3code-idle-check' ${switcher} | head -n1)
-        python3 ${../../modules/home-manager/services/t3code/test-restart-guard.py} "$idle_check" ${restartNotice}
-        # The wrapper reads the profile's session variables file at every start.
-        grep -F ${lib.escapeShellArg "${home.config.home.profileDirectory}/etc/profile.d/hm-session-vars.sh"} ${sessionEnv}
-        unit_change_check=$(grep -oE '/nix/store/[^ ]+/bin/t3code-unit-change-check' ${scheduleUnitRestart} | head -n1)
-        python3 ${../../modules/home-manager/services/t3code/test-session-env.py} ${sessionEnv} "$unit_change_check" "$idle_check" ${sessionVariables} ${lib.escapeShellArgs (lib.attrNames home.config.home.sessionVariables)}
-        grep -F "statev2.sqlite" "$idle_check"
-        grep -F "pendingBackgroundTasks" "$idle_check"
-        grep -F "t3code-record-restart" ${switcher}
-        grep -F "t3code-record-restart" ${pkgs.writeText "t3code-apply-managed-unit" applyManagedUnit}
+    # Busy servers are retried, anything else waits for the timer. Being
+    # stopped leaves time to bring the servers back.
+    assert updaterUnit.Service.Restart == "on-failure";
+    assert updaterUnit.Service.RestartForceExitStatus == "75";
+    assert updaterUnit.Service.RestartPreventExitStatus == "1";
+    assert updaterUnit.Service.KillMode == "mixed";
+    assert updaterUnit.Service.TimeoutStopSec == "45min";
+    assert home.systemd.user.timers.t3code-auto-update.Timer.Persistent;
+      pkgs.runCommand "t3code-auto-update-contract" {nativeBuildInputs = [pkgs.diffutils pkgs.gnugrep pkgs.jq pkgs.python3];} ''
+        config=$(grep -oE '/nix/store/[^ ]+-t3-update.json' ${updater})
+        diff <(jq -S . ${expected}) <(jq -S . "$config")
+        # The updater accepts the configuration. Without systemd it cannot see
+        # the servers, which counts as busy.
+        status=0
+        ${updater} idle t3code-bn.service >idle.log 2>&1 || status=$?
+        if [[ "$status" != 75 ]]; then
+          cat idle.log >&2
+          exit 1
+        fi
+        python3 ${../../modules/home-manager/services/t3code/test-restart-notice.py} ${findPackage "t3code-restart-notice"}/bin/t3code-restart-notice
         grep -F "t3code-restart-notice" "$(grep -oE '/nix/store/[^ ]+claude-managed-settings.json' ${claudeSettingsActivation} | head -n1)"
-        grep -F "package_flake_default='git+https://git.alc.xyz/alcxyz/nix-packages.git?ref=promoted'" ${updater}
-        grep -F 'nix flake metadata --refresh --json "''${T3CODE_PACKAGE_FLAKE:-$package_flake_default}"' ${updater}
-        if grep -F ":-'git+" ${updater}; then
-          echo "Package flake default contains literal shell quotes" >&2
-          exit 1
-        fi
-        grep -F "ai-stack-$channel" ${updater}
-        # ADR-0104: the bundle is built against the system's nixpkgs, and a
-        # host without it in the system registry refuses rather than drifts.
-        grep -F -- '--override-input nixpkgs "path:$system_nixpkgs"' ${updater}
-        grep -F -- '--override-input nixpkgs-unstable "path:$system_nixpkgs"' ${updater}
-        echo '{"version":2,"flakes":[{"from":{"type":"indirect","id":"home-manager"},"to":{"type":"path","path":"/nix/store/x-source"}}]}' > no-nixpkgs.json
-        for registry in missing.json no-nixpkgs.json; do
-          status=0
-          T3CODE_SYSTEM_REGISTRY=$PWD/$registry ${updater} > updater.log 2>&1 || status=$?
-          if [[ "$status" != 76 ]] || ! grep -qF "cannot be built against the system's nixpkgs" updater.log; then
-            echo "Expected exit 76 for $registry, got $status:" >&2
-            cat updater.log >&2
-            exit 1
-          fi
-        done
-        if grep -F "activate" ${updater}; then
-          echo "The unattended updater must not activate Home Manager" >&2
-          exit 1
-        fi
-        # Decision logic of the profile switch, against fake bundles.
-        switch() {
-          local current=$1 candidate=$2
-          rm -f profile
-          if [[ -n "$current" ]]; then ln -s "$current" profile; fi
-          status=0
-          T3CODE_AI_STACK_PROFILE=$PWD/profile T3CODE_AUTO_UPDATE_DRY_RUN=1 ${switcher} "$candidate" > switch.log 2>&1 || status=$?
-        }
-        expect() {
-          if [[ "$status" != "$1" ]] || ! grep -qF "$2" switch.log; then
-            echo "Expected exit $1 with '$2', got $status:" >&2
-            cat switch.log >&2
-            exit 1
-          fi
-        }
-        old=${fakeStack "upstream" "0.0.45-nightly.2"}
-        new=${fakeStack "upstream" "0.0.45-nightly.10"}
-        # Profiles left on a retired fork bundle may hold a higher version.
-        fork=${fakeStack "fork-nightly" "0.0.46-nightly.1"}
-        stable=${fakeStack "fork-stable" "0.0.46"}
-        switch "$new" "$new"; expect 0 "already current"
-        switch "$old" "$new"; expect 0 "would switch"
-        switch "" "$new"; expect 0 "T3 none -> 0.0.45-nightly.10"
-        switch "$new" "$old"; expect 76 "Refusing to downgrade"
-        switch "$fork" "$old"; expect 0 "would switch"
-        switch "$stable" "$old"; expect 0 "would switch"
-        grep -F "T3CODE_CGROUP_FILE" ${guard}
-        grep -F "t3code\\.service" ${guard}
-        grep -F 'systemctl --user restart $needed' ${
-          pkgs.writeText "t3code-apply-managed-unit" applyManagedUnit
-        }
-        grep -F 'systemctl --user try-restart t3code.service t3code-bn.service' ${switcher}
-        grep -F "t3code-bn\\.service" ${guard}
+        # The wrapper reads the profile's session variables file at every start.
+        grep -F ${lib.escapeShellArg "${home.home.profileDirectory}/etc/profile.d/hm-session-vars.sh"} ${sessionEnv}
+        python3 ${../../modules/home-manager/services/t3code/test-session-env.py} ${sessionEnv} ${sessionVariables} ${lib.escapeShellArgs (lib.attrNames home.home.sessionVariables)}
         touch "$out"
       '';
 

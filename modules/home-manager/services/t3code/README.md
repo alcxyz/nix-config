@@ -1,96 +1,47 @@
-# T3 Code package selection
+# T3 Code servers
 
-The headless service runs `pkgs.t3code`, the published upstream nightly from
-the pinned `nix-packages` input. An explicit `services.t3code.package` override
-still takes precedence.
+T3 Code and its providers run from the Nix profile
+`~/.local/state/nix/profiles/ai-stack`, which Home Manager only creates when it
+is missing. After that [t3-update](https://git.alc.xyz/alcxyz/nix-packages/src/branch/dev/tools/t3-update/README.md)
+from nix-packages owns it ([ADR-0077](../../../../docs/adr/0077-ai-stack-profile-outside-home-manager.md)).
 
-Hourly discovery checks for newly published releases. Unchanged candidates
-skip builds. Package and consumer validation still gate deployment.
+## Updates
 
-Apply the configuration through the usual Home Manager activation. The restart
-guard and the service-cgroup guard govern restarts, and downgrades remain
-blocked. State left by the retired fork channels (`fork`, `fork-nightly`,
-`fork-stable`) counts as a different channel, so moving such a host to upstream
-is allowed even when the upstream version sorts lower.
+With `autoUpdate.enable`, a timer starts `t3code-auto-update.service`, which
+runs `t3-update run`. It builds the `ai-stack-upstream` bundle from the
+nix-packages branch `promoted`, which moves only after this repository's
+checks passed with it (ADR-0080), against the running system's nixpkgs
+(ADR-0104). Then it waits for a moment in which no instance has live work,
+copies the databases of all instances, and restarts the running ones together
+on the new version. While they are busy, systemd tries again every 15 minutes.
 
-## Restart guard
+It never goes back by itself. If an update fails, or finds a damaged database,
+later runs fail without touching anything until you either keep the new version
+or go back, which drops what the servers did since the update. The updater's README describes the state
+it leaves behind and what counts as live work. Backups and its notes between
+runs are in `~/.local/state/t3-update`.
 
-A managed restart (profile switch or Home Manager command change) kills the
-provider process behind every thread, including background shells, monitors,
-subagents and scheduled wake-ups that a thread started and is waiting for. The
-guard therefore counts *live work*, not only running turns, in each instance's
-`userdata/statev2.sqlite` (the orchestrator database since upstream
-`de34391427`) or `userdata/state.sqlite` (used by older builds, and a frozen copy
-afterwards). The running build writes its
-database on every event, so the more recently written of the two (database or
-non-empty WAL, nanosecond mtime, chosen on every sample) is the live one; stale rows in
-the other, for example from a crash before a channel switch, are ignored.
-When the two were written within an hour of each other, or the older one
-within the last hour, both count, so a channel switch or a stray write to
-the frozen file fails closed; a write to the frozen file more than an hour
-after the live one was last written is taken as the live file. The guard
-counts:
+```sh
+systemctl --user start t3code-auto-update   # update now, once idle
+journalctl --user -u t3code-auto-update -n 20
+t3-update idle                              # exit status 75 with live work
+```
 
-- turns that are preparing, starting, running or waiting, and queued turns that
-  are not held;
-- provider threads that are active or still list pending background tasks
-  (background commands, monitors, subagents and tasks). Delegated tasks are
-  child threads with their own turns.
+A Home Manager activation never restarts an instance. A changed unit takes effect
+at the next update, usually within a day. After a changed port, restart the
+instance by hand: until then the updater finds no answer at the new one and fails
+without touching anything.
 
-The state directory each running instance was started with (read from its
-process, since a reload already shows the new unit) counts too, so a
-changed `baseDir` cannot hide the live work of an instance still running from
-the old one.
-
-A restart proceeds only after that count stays at zero for
-`restartGuard.settleSeconds`; otherwise the updater retries later (exit 75).
-A database that exists but cannot be read counts as busy. T3's startup and
-shutdown recovery clears stale active threads and rosters, so a crash does not
-leave the guard busy forever. `T3CODE_ALLOW_ACTIVE_RESTART=1` bypasses the
-guard for an intentional interruption. Work the database cannot show, such as
-a wake-up scheduled inside the provider process of an otherwise idle thread,
-is still interrupted; a T3 fix is needed for that.
-
-Every restart performed by the profile switch or the guarded Home Manager
-activation is appended to `services.t3code.restartLog`
-(`~/.local/state/t3code/managed-restarts.log`: time, trigger, units, detail)
-and logged to the journal; the units are listed before the restart and
-recorded after it, even when one fails to come back, and a failed record
-never blocks the restart. A Home Manager restart that finds T3 busy after the
-unit reload, or runs inside a T3 unit, keeps its marker and lets the rest of
-the activation finish; one that fails keeps the marker and fails the
-activation. The next activation retries the units the marker names once the
-guard reports idle, skipping units that restarted or were stopped after it
-was written, and drops the marker when none is left. With `restartGuard.enable = false` Home Manager
-restarts changed units itself, unguarded and unrecorded. The `t3code-restart-notice` Claude Code `SessionStart`
-hook, installed by `programs.ai`, runs only inside a T3 unit's cgroup and
-reports, once per session, that unit's restarts that happened after the
-session's first transcript entry (`~/.local/state/t3code/notified/` remembers
-what each session was told), so an agent learns which unit restarted and
-when. The record is written after the restart, so a turn cut off mid-stream
-is still older than it. T3 itself adds a note listing the cancelled background
-work, and Claude Code reports background commands that did not finish before
-the previous process ended. Codex sessions get only T3's note.
-
-With `autoUpdate.enable`, T3 and its providers run from the
-`~/.local/state/nix/profiles/ai-stack` profile instead (ADR-0077). Home Manager
-seeds it on first deployment or when it holds another channel's bundle;
-afterwards `t3code-auto-update` builds the `ai-stack-upstream` bundle from the
-nix-packages `promoted` branch, which moves only after local configuration
-validation (ADR-0080), and `t3code-ai-stack-switch` installs it, refusing same-channel downgrades and
-restarting T3 only when the restart guard sees no live work. Neither runs Home
-Manager activation. Roll
-back with `nix-env --profile ~/.local/state/nix/profiles/ai-stack --rollback`
-followed by `systemctl --user restart t3code` (and `t3code-<name>` for each
-additional instance).
-
-Before a Home Manager activation reloads systemd, it compares each running
-instance's loaded command line with the unit it has just linked. Without the
-profile, a changed command must pass the restart guard or the activation is
-deferred, as for an executable change. With the profile, the executable path
-never changes, so a changed command (for example a new wrapper or port) only
-writes the restart marker: the instances restart once the guard reports idle,
-and otherwise at a later activation. The activation itself is never blocked.
+Every restart is appended to `services.t3code.restartLog`
+(`~/.local/state/t3code/managed-restarts.log`: time, tool, units, change). The
+`t3code-restart-notice` Claude Code `SessionStart` hook, installed by
+`programs.ai`, runs only inside a T3 unit's cgroup and reports, once per
+session, that unit's restarts that happened after the session's first
+transcript entry (`~/.local/state/t3code/notified/` remembers what each session
+was told), so an agent learns which unit restarted and when. T3 itself adds a
+note listing the cancelled background work, and Claude Code reports background
+commands that did not finish before the previous process ended. Codex sessions
+get only T3's note.
 
 ## Session environment
 
@@ -128,10 +79,9 @@ sidebar:
 services.t3code.instances.work.port = 3774;
 ```
 
-Instances share the primary server's package or AI stack profile, update timer
-and restart guards. A package or profile change restarts every running
-instance together, and only once none of them has live work; stopped
-instances stay stopped.
+Instances share the primary server's profile and updates. An update restarts
+every running instance together, and only once none of them has live work.
+Stopped instances stay stopped.
 Projects and threads do not move between instances, and T3's agent tools only
 reach projects in their own instance. Open each new port in the host firewall
 and give it its own edge route.

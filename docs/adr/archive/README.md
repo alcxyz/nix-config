@@ -66,6 +66,7 @@ archived number.
 | [ADR-0089 history](0089-released-and-dev-app-inputs-history.md) | Released and dev app inputs | History of [ADR-0089](../0089-released-and-dev-app-inputs.md) |
 | [ADR-0090 history](0090-install-bivrost-directly-history.md) | Install Bivrost directly, configured by the work flake | History of [ADR-0090](../0090-install-bivrost-directly.md) |
 | [ADR-0091](0091-t3-thread-overview-skill.md) | Deploy a T3 thread overview skill that reads T3 state directly | Moved to a private repository on 2026-10-29 |
+| [ADR-0092 history](0092-t3-preview-browser-from-nix-history.md) | Provide T3's preview browser from the Nix package | History of [ADR-0092](../0092-t3-preview-browser-from-nix.md) |
 | [ADR-0093](0093-backlog-overview-skill.md) | Triage open issues and pull requests from one computed inventory | Moved to a private repository on 2026-10-29 |
 | [ADR-0094 history](0094-browser-roles-history.md) | One Chromium browser (Brave Origin), Zen provisional | History of [ADR-0094](../0094-browser-roles.md) |
 | [ADR-0096 history](0096-bounded-first-timer-freshness-history.md) | Bound the first-timer freshness exception after reboot | History of [ADR-0096](../0096-bounded-first-timer-freshness.md) |

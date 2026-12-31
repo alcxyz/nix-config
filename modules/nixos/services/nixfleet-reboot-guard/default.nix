@@ -148,7 +148,7 @@ in {
         idleCheck = lib.mkOption {
           type = lib.types.nullOr lib.types.package;
           default = null;
-          description = "The operator's t3code-idle-check, which exits 75 while an instance has live work.";
+          description = "The operator's t3-update, whose `idle UNIT` exits 75 while an instance has live work.";
         };
         instances = lib.mkOption {
           type = lib.types.listOf (lib.types.submodule {

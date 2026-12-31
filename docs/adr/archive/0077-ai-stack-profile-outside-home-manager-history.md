@@ -1,4 +1,4 @@
-**History of** [ADR-0077](../0077-ai-stack-profile-outside-home-manager.md): text replaced on 2026-10-29 and 2026-10-30.
+**History of** [ADR-0077](../0077-ai-stack-profile-outside-home-manager.md): text replaced on 2026-10-29, 2026-10-30 and 2026-12-31.
 
 # ADR-0077: Update the AI stack in its own profile, outside Home Manager
 
@@ -107,3 +107,45 @@ From the consequences:
 > system: none of its programs load system graphics drivers.
 
 The status block read `**Amended:** 2026-10-29`.
+
+## Replaced on 2026-12-31
+
+The module's shell scripts became one program in nix-packages, `t3-update`, which
+also copies the databases. From the decision, after the description of the bundle:
+
+>   `codex-app-server` for interactive use. Only the upstream channel is
+>   managed: the T3 Code fork channels were retired on 2026-10-08 (nix-packages
+>   ADR-0005). With the profile the channel is read from the bundle's
+>   `ai-stack-<channel>` store name; hosts without the updater record it in the
+>   channel state file. Moving off a retired fork channel counts as a channel
+>   change, not a downgrade.
+>
+> - `t3code-auto-update` follows the nix-packages branch moved by local package
+>   promotion, normally `promoted` ([ADR-0080](../0080-promoted-package-ref.md)),
+>   pins its current revision for each run, builds the bundle against the
+>   running system's nixpkgs ([ADR-0104](../0104-ai-stack-on-system-nixpkgs.md))
+>   into the profile, and restarts `t3code.service` only through the idle-session and downgrade
+>   guards. It never activates Home Manager.
+>
+> - Home Manager keeps the stable parts: the service unit (which runs
+>   `<profile>/bin/t3`), provider settings, and the profile on `PATH`. Activation
+>   seeds the profile from Home Manager's own locked nix-packages only when the
+>   profile is missing or the selected channel changed; it never replaces a
+>   profile the updater has moved forward.
+> - Home Manager activation never restarts T3 for a package update. A change to
+>   the service's command line (for example the session environment wrapper
+>   from #689) does need a restart: activation then writes the restart marker
+>   without blocking, and the apply step restarts the running instances once
+>   the idle guard allows it, or at a later activation.
+> - Hosts without the updater keep installing these packages through Home
+>   Manager.
+
+From the consequences:
+
+> The profile keeps its own generations, so
+> `nix-env --profile ~/.local/state/nix/profiles/ai-stack --rollback` undoes a bad
+> update.
+
+> the updater and its downgrade guard own the profile after seeding.
+
+The status block read `**Amended:** 2026-10-30`.

@@ -192,10 +192,10 @@ if ! consumer_packages_json=$(
             service = home.config.services.t3code or {};
             selectedPackages =
               if packageName == "ai-stack-upstream"
-              then (if (service.enable or false) && (service.autoUpdate.enable or false)
+              then (if (service.enable or false)
                     then [ service.aiStackPackage ] else [])
               else if packageName == "t3code" && (service.enable or false)
-              then [ service.package ]
+              then [ home.pkgs.t3code ]
               else builtins.filter (
                 selected: selected.drvPath == home.pkgs.${packageName}.drvPath
               ) home.config.home.packages;

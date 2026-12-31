@@ -23,6 +23,7 @@ in
               "ghostty"
               "kdash"
               "t3code"
+              "t3-update"
               "ai-stack-upstream"
               "claude-code"
               "codex-app-server"

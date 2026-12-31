@@ -5,7 +5,6 @@
   pkgs,
   ...
 }: let
-  cfg = config.services.t3code;
   mkWebLauncher = name: url:
     pkgs.writeShellApplication {
       inherit name;
@@ -25,16 +24,11 @@
   desktopHome = "${config.home.homeDirectory}/.t3-desktop";
   desktopSettings = "${desktopHome}/userdata/desktop-settings.json";
   # Follow the server's executable, so client and server change together.
-  desktopExecutable =
-    if cfg.autoUpdate.enable
-    then "${config.home.homeDirectory}/.local/state/nix/profiles/ai-stack/bin/t3code-desktop"
-    else "${cfg.package}/bin/t3code-desktop";
+  aiStackProfile = "${config.home.homeDirectory}/.local/state/nix/profiles/ai-stack";
+  desktopExecutable = "${aiStackProfile}/bin/t3code-desktop";
   # The ai-stack profile's share/ is not on XDG_DATA_DIRS, so name its icon
   # by path rather than relying on a t3code package in the home profile.
-  desktopIcon =
-    if cfg.autoUpdate.enable
-    then "${config.home.homeDirectory}/.local/state/nix/profiles/ai-stack/share/icons/hicolor/scalable/apps/t3code.svg"
-    else "${cfg.package}/share/icons/hicolor/scalable/apps/t3code.svg";
+  desktopIcon = "${aiStackProfile}/share/icons/hicolor/512x512/apps/t3code.png";
   desktopLauncher = pkgs.writeShellApplication {
     name = "t3code-desktop";
     text = ''

@@ -269,15 +269,12 @@ check_t3code() {
       continue
     fi
     [[ $state == active ]] || continue
-    # The idle check finds the state directory the running process uses, so
-    # a changed configuration cannot hide a live instance. Overrides from
-    # the caller's environment must not narrow or bypass it.
+    # t3-update finds the state directory the running process uses, so a
+    # changed configuration cannot hide a live instance. An override from the
+    # caller's environment must not bypass it.
     status=0
-    as_user "$operator_user" env \
-      -u T3CODE_STATE_DATABASE -u T3CODE_ALLOW_ACTIVE_RESTART -u T3CODE_PROC_ROOT \
-      T3CODE_INSTANCE_UNIT="${t3code_units[$i]}" \
-      T3CODE_SETTLE_SECONDS=0 \
-      "$t3code_idle_check" >/dev/null 2>&1 || status=$?
+    as_user "$operator_user" env -u T3CODE_ALLOW_ACTIVE_RESTART \
+      "$t3code_idle_check" idle "${t3code_units[$i]}" >/dev/null 2>&1 || status=$?
     case $status in
       0) ;;
       75) emit busy "T3 Code ${t3code_names[$i]} has a running turn" ;;

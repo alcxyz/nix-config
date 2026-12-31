@@ -1,4 +1,4 @@
-**History of** [ADR-0104](../0104-ai-stack-on-system-nixpkgs.md): text replaced on 2026-11-02.
+**History of** [ADR-0104](../0104-ai-stack-on-system-nixpkgs.md): text replaced on 2026-11-02 and 2026-12-31.
 
 # ADR-0104: Build nix-packages for the hosts with the hosts' own nixpkgs
 
@@ -84,3 +84,29 @@ nix-packages' own `nixpkgs-unstable` and `nixpkgs` locks no longer reach any
 host. The updater therefore needs a NixOS host built from the flake; the macOS
 host does not use the profile and installs T3 Code as a Homebrew cask
 (ADR-0077).
+
+## Replaced on 2026-12-31
+
+The updater became `t3-update` ([ADR-0077](../0077-ai-stack-profile-outside-home-manager.md)). From the decision:
+
+> A host without that entry refuses the update with exit 76, which systemd does
+> not retry before the next timer run, instead of building against another
+> nixpkgs.
+
+From the consequences:
+
+> switch to it through the usual idle and downgrade guards.
+
+nix-packages got one nixpkgs that follows nix-config's lock (nix-packages
+#942). From the decision:
+
+> Owned flakes' own locks (nix-packages, pandora, nix-secrets and the other
+> owned inputs) get no scheduled bump.
+
+From the consequences:
+
+> The updater builds against nixpkgs revisions nix-packages' CI did not use, so
+> its T3 Code builds are local.
+>
+> nix-packages' own `nixpkgs-unstable` and `nixpkgs` locks no longer reach any
+> host.
