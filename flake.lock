@@ -1221,11 +1221,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798662126,
-        "narHash": "sha256-4N+r+M55OLzO4niEGDCg08LhN+WqHphZc1A1y1rIxYI=",
+        "lastModified": 1798678892,
+        "narHash": "sha256-fJ3zyOQ8A9HRn8ioFDhiiVKg8Qd8/P3z9SLnaQv+9N4=",
         "ref": "dev",
-        "rev": "026ad2095e355f48bb3b81242543dc28f6aae8f4",
-        "revCount": 1313,
+        "rev": "656b8fd945f4cdd6f8beec3897bcea6115222f27",
+        "revCount": 1314,
         "type": "git",
         "url": "https://git.alc.xyz/alcxyz/nix-secrets.git"
       },
@@ -1377,11 +1377,11 @@
         "restricted-codex-nixpkgs": "restricted-codex-nixpkgs"
       },
       "locked": {
-        "lastModified": 1798661985,
-        "narHash": "sha256-ocXlLiGNQxbP8b7reLeU6vZByaXa17eJw+bFgEUV/ro=",
+        "lastModified": 1798678889,
+        "narHash": "sha256-SVKhmga8wl/I+XYPdDxO7BqKWzTgvxNRrifACXfuULc=",
         "ref": "dev",
-        "rev": "7ac3ca6cf36afabf572f2f2eec5184a947120f7b",
-        "revCount": 173,
+        "rev": "db4939c58bd6d71bfc4b21818c006a7465e07f46",
+        "revCount": 175,
         "type": "git",
         "url": "https://git.alc.xyz/alcxyz/pandora.git"
       },
