@@ -126,6 +126,7 @@ in rec {
       dua
       yazi
       superfile
+      file
 
       # Text processing, viewers & docs
       jq
@@ -164,6 +165,7 @@ in rec {
 
       # Misc
       lazydocker
+      bc
       parallel
       nix-deploy
       reportcraft
@@ -215,6 +217,7 @@ in rec {
       gopls
       lua-language-server
       nodejs_22
+      pnpm
       #node2nix
       (lib.lowPrio python3)
       python3Packages.rencode
