@@ -102,6 +102,10 @@
     xfsprogs
   ];
 
+  # Browser tests that agents on xyz send here compare layouts, so pages need
+  # the fonts they get there. Desktops have these by default, servers do not.
+  fonts.enableDefaultPackages = true;
+
   # Randomly assigned ZFS host ID; it is stable and is not derived from a
   # hardware identifier. Merely enabling ZFS support does not import a pool.
   networking.hostId = "abe0d0f3";
