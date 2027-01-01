@@ -809,6 +809,17 @@ in {
       fi
     '';
 
+    # DMS watches ~/.local/share/applications, but keeps watching the profile
+    # it started with. A switch relinks files there just before it empties and
+    # refills the profile, so DMS can rescan while every app is missing and
+    # never look again. Touch the watched directory once the profile is back.
+    home.activation.dmsRefreshApplications = lib.hm.dag.entryAfter ["linkGeneration" "installPackages"] ''
+      applications_dir=${lib.escapeShellArg "${config.xdg.dataHome}/applications"}
+      run mkdir -p "$applications_dir"
+      run touch "$applications_dir/.dms-rescan"
+      run rm -f "$applications_dir/.dms-rescan"
+    '';
+
     home.activation.dmsManagedSettings = lib.mkIf (managedSettings != {}) (
       lib.hm.dag.entryAfter ["linkGeneration"] ''
         ${mergeJsonInto "${config.xdg.configHome}/dms/settings.json" managedSettingsFile}
