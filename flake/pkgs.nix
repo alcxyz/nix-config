@@ -14,6 +14,7 @@ in
           _final: _prev: let
             np = nix-packages.packages.${system};
             wanted = [
+              "agent-screen"
               "forge-mirror"
               "gh-app"
               "git-identity-guard"

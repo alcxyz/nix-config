@@ -164,6 +164,7 @@ in {
       closeActiveWindow
       droptermToggle
       mailWorkspace
+      pkgs.agent-screen
       pkgs.bokfor
       pkgs.paperweight
       pkgs.paperweight-dev
@@ -176,6 +177,12 @@ in {
       # Brave Origin replaced regular Brave on xyz (#628).
       pkgs.brave-origin
     ];
+
+  # Agents use a screen of their own in place of this desktop (#1284). No new
+  # one starts while a game or a stream runs (services.gameSignal, ADR-0106).
+  xdg.configFile."agent-screen/config.json".text = builtins.toJSON {
+    busyFile = "/run/game-signal/active";
+  };
 
   # Symlink configs directly to repo checkout for live editing
   xdg.configFile."ncspot/config.toml".source =
