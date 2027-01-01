@@ -30,7 +30,12 @@
     name = "nix-shell-temp-trim";
     runtimeInputs = [pkgs.coreutils pkgs.findutils pkgs.gnused];
     text = ''
-      root=''${1:-/tmp}
+      # Always /tmp, so that no argument can point the deletions elsewhere.
+      [ "$#" -eq 0 ] || { echo "nix-shell-temp-trim takes no arguments" >&2; exit 2; }
+      root=/tmp
+      # The paths of processes and mounts have no symlinks in them. find follows
+      # none below the root, so its paths are the same unless the root is one.
+      [ ! -L "$root" ] || { echo "$root is a symlink, so nothing is removed" >&2; exit 1; }
       claude_root="$root/claude-$(id -u)"
       max_age_minutes=$(( ${toString cfg.maxAgeDays} * 1440 ))
       empty_max_age_minutes=$(( ${toString cfg.emptyMaxAgeDays} * 1440 ))
@@ -39,6 +44,14 @@
       leftovers=0
       kept=0
       status=0
+
+      # delete <directory> [test]: a copy of a Nix package has read-only
+      # directories, and nothing in them can go until they are writable. That
+      # includes the directory itself, also where the test keeps it.
+      delete() {
+        find "$1" -xdev -type d -user "$(id -u)" ! -perm -u+w -exec chmod u+w {} + \
+          && find "$1" -xdev "''${@:2}" -delete
+      }
 
       # Directories in which a process has a file open, works or has bound a
       # socket. Processes that end meanwhile, and those of other users, cannot be
@@ -62,8 +75,36 @@
         sed -n 's|^[^/]*/|/|p' /proc/net/unix
       )
 
+      # Mount points below the root. Paths are compared as mountinfo writes them,
+      # since a decoded one is ambiguous to read line by line.
+      escape() {
+        local path=$1
+        path=''${path//\\/'\134'}
+        path=''${path// /'\040'}
+        path=''${path//$'\t'/'\011'}
+        printf '%s' "''${path//$'\n'/'\012'}"
+      }
+      mounts=()
+      while read -r _ _ _ _ mount _; do
+        [[ "$mount" != "$root"/* ]] || mounts+=("$mount")
+      done < /proc/self/mountinfo
+
+      # busy <directory>: a process uses it, or a mount is at, in or above it.
+      # find -xdev enters a mount that it starts at, and any bind mount of the
+      # same filesystem.
+      busy() {
+        local path mount
+        [ -z "''${in_use["$1"]:-}" ] || return 0
+        [ "''${#mounts[@]}" -gt 0 ] || return 1
+        path=$(escape "$1")
+        for mount in "''${mounts[@]}"; do
+          [[ "$mount/" != "$path"/* && "$path/" != "$mount"/* ]] || return 0
+        done
+        return 1
+      }
+
       while IFS= read -r -d "" dir; do
-        if [ -n "''${in_use["$dir"]:-}" ]; then
+        if busy "$dir"; then
           kept=$(( kept + 1 ))
           continue
         fi
@@ -73,7 +114,7 @@
           kept=$(( kept + 1 ))
           continue
         fi
-        if find "$dir" -xdev -mindepth 1 -delete; then
+        if delete "$dir" -mindepth 1; then
           emptied=$(( emptied + 1 ))
         else
           echo "could not empty $dir" >&2
@@ -86,7 +127,7 @@
 
       # Emptying a directory changes it, so its age starts again there.
       while IFS= read -r -d "" dir; do
-        [ -z "''${in_use["$dir"]:-}" ] || continue
+        ! busy "$dir" || continue
         if rmdir -- "$dir"; then
           removed=$(( removed + 1 ))
         else
@@ -98,7 +139,7 @@
       )
 
       while IFS= read -r -d "" dir; do
-        [ -z "''${in_use["$dir"]:-}" ] || continue
+        ! busy "$dir" || continue
         if rmdir -- "$dir"; then
           leftovers=$(( leftovers + 1 ))
         else
@@ -130,12 +171,12 @@
             active["''${session%.jsonl}"]=1
           done < "$transcripts"
           while IFS= read -r -d "" dir; do
-            [ -z "''${in_use["$dir"]:-}" ] && [ -z "''${active["''${dir##*/}"]:-}" ] || continue
+            ! busy "$dir" && [ -z "''${active["''${dir##*/}"]:-}" ] || continue
             if ! recent=$(find "$dir" -xdev -mindepth 1 -mmin "-$session_max_age_minutes" -print -quit) \
               || [ -n "$recent" ]; then
               continue
             fi
-            if find "$dir" -xdev -delete; then
+            if delete "$dir"; then
               sessions=$(( sessions + 1 ))
             else
               echo "could not remove $dir" >&2
