@@ -135,9 +135,7 @@ in
               };
               reportcraft = inputs.reportcraft.packages.${system}.default;
               nixbox-plymouth-theme = _prev.callPackage ../packages/nixbox-plymouth-theme {};
-              nixbox-session-splash = _prev.callPackage ../packages/nixbox-session-splash {
-                inherit (_final) quickshell;
-              };
+              nixbox-session-splash = _prev.callPackage ../packages/nixbox-session-splash {};
               # The pinned downstream FFmpeg 8.1 source needs the previous
               # dependency set, notably OpenAPV's pre-1.1 API (issue #787).
               ffmpeg-v4l2-request = inputs.nixpkgs-azure-cli.legacyPackages.${system}.callPackage ../packages/ffmpeg-v4l2-request {};
@@ -200,9 +198,6 @@ in
                 _prev.makeModulesClosure (args // {allowMissing = true;});
             }
             // lib.optionalAttrs _prev.stdenv.hostPlatform.isLinux {
-              # The session splash uses the upstream git build. DMS brings its
-              # own Qt runtime.
-              quickshell = inputs.quickshell.packages.${system}.default;
               # nixpkgs set opencode 2.2.5's node_modules hash under bun 1.4.2;
               # bun 1.4.4 filters optional dependencies by libc, so Linux gets
               # another tree. Applies only while nixpkgs keeps the broken hash,

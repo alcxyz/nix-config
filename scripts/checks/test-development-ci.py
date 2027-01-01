@@ -185,7 +185,7 @@ class DevelopmentCI(unittest.TestCase):
         self.assertNotIn("CI_SOURCE_READ_TOKEN", workflow)
 
     def test_workflows_pin_the_toolchain_to_the_root_nixpkgs_input(self):
-        # Inputs such as Hyprland bring their own nixpkgs, which the lock may
+        # Some inputs bring their own nixpkgs, which the lock may
         # name "nixpkgs"; the toolchain must follow the root flake's input.
         root_rev = "1" * 40
         lock = {
