@@ -242,6 +242,7 @@
         diskusage.url = "github:alcxyz/DankDiskUsage/dev";
         aiusage.url = "github:alcxyz/DankAIUsage/dev";
         displaycontrol.url = "github:alcxyz/DankDisplayControl/dev";
+        skillmonitor.url = "github:alcxyz/DankSkillMonitor/dev";
       };
     };
 

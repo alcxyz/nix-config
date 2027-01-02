@@ -45,6 +45,7 @@ DMS_INPUTS = [
     "dms-plugins/diskusage",
     "dms-plugins/aiusage",
     "dms-plugins/displaycontrol",
+    "dms-plugins/skillmonitor",
 ]
 DEV_APPS_REST = ["paperflow", "grove-dev", "canopy-dev", "bivrost-dev", "paw", "vidown", "work", "teams-chat", "portal-receipts"]
 GROUPS = {
@@ -74,6 +75,7 @@ DEV_URLS = {
     "diskusage": "github:alcxyz/DankDiskUsage/dev",
     "aiusage": "github:alcxyz/DankAIUsage/dev",
     "displaycontrol": "github:alcxyz/DankDisplayControl/dev",
+    "skillmonitor": "github:alcxyz/DankSkillMonitor/dev",
     "danksession": "github:alcxyz/DankSession/dev",
 }
 

@@ -48,7 +48,7 @@ Retain ADR-0015's aggregate source interface. Set persistent nested overrides
 in nix-config rather than changing the public aggregate's release defaults:
 the `dms-plugins` input follows its `dev` branch and overrides the maintained
 plugin sources (quicksearch, vault, translate, spotify, dankcalendar,
-diskusage, aiusage, displaycontrol) to their `dev` branches. Make the
+diskusage, aiusage, displaycontrol, skillmonitor) to their `dev` branches. Make the
 aggregate DankSession input follow the existing top-level input, so there is
 one revision for its source and package. Continue building each other plugin
 helper from the same source used for its widget.

@@ -321,17 +321,18 @@
         "firstparty": "firstparty",
         "quicksearch": "quicksearch",
         "screenshot": "screenshot",
+        "skillmonitor": "skillmonitor",
         "spotify": "spotify",
         "translate": "translate",
         "vault": "vault",
         "worldclock": "worldclock"
       },
       "locked": {
-        "lastModified": 1798371540,
-        "narHash": "sha256-OKtp4d5gmouZR/Dj1ny+X6xLXaevOs1LgpmT0zfoQqs=",
+        "lastModified": 1798858404,
+        "narHash": "sha256-kFNGftQP03p6DXAoPzPpHJBNTJqIWMb818xA0Af/avQ=",
         "owner": "alcxyz",
         "repo": "dms-plugins",
-        "rev": "d3955b878533c7a2642b3360d282848b3d700fa2",
+        "rev": "250dc7a51c565d94a7dc6dc5298c7cf4c80e3d94",
         "type": "github"
       },
       "original": {
@@ -806,11 +807,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798856858,
-        "narHash": "sha256-A2R9VRRCdJGAJZDxH2dOiKWYGcSQssFIsyOWC+tQjL0=",
+        "lastModified": 1798858719,
+        "narHash": "sha256-EHNEhn7IHADKRdcHpVpv/gfQtsatXcdoTYeKQkknIO0=",
         "ref": "dev",
-        "rev": "5f0e2a11a6cb6d1bf0459150653e506d0c5c608a",
-        "revCount": 1337,
+        "rev": "bd9aeef13fd4486d172831111e48653d47d6fb53",
+        "revCount": 1338,
         "type": "git",
         "url": "https://git.alc.xyz/alcxyz/nix-secrets.git"
       },
@@ -946,11 +947,11 @@
         "restricted-codex-nixpkgs": "restricted-codex-nixpkgs"
       },
       "locked": {
-        "lastModified": 1798852546,
-        "narHash": "sha256-++yYDueamEexLPnt4vohtSvVwPQ0H/VcW54YlkLB02k=",
+        "lastModified": 1798857531,
+        "narHash": "sha256-E7PIULET4B4+IvYALcJoTKxP8Hkz2lCII2Y5f5V1SBw=",
         "ref": "dev",
-        "rev": "44ea2a696e15b93ea22e213a9fb310721ba1dac6",
-        "revCount": 181,
+        "rev": "451655963a837fdbdf530bba60da9ae443037d2d",
+        "revCount": 183,
         "type": "git",
         "url": "https://git.alc.xyz/alcxyz/pandora.git"
       },
@@ -1286,6 +1287,23 @@
         "owner": "JDKamalakar",
         "repo": "DMS-Screenshot",
         "rev": "663eecc48d8532143c5995148aa561122d6bfd7e",
+        "type": "github"
+      }
+    },
+    "skillmonitor": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798856910,
+        "narHash": "sha256-OyLMJhbXJVBgj4377OqqKWojrWmyLYQ8U9kinCrMSMk=",
+        "owner": "alcxyz",
+        "repo": "DankSkillMonitor",
+        "rev": "80f616cbea252c8fa03d025c6754e14064c10a2f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "alcxyz",
+        "ref": "dev",
+        "repo": "DankSkillMonitor",
         "type": "github"
       }
     },

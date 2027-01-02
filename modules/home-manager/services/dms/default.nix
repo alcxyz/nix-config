@@ -447,6 +447,8 @@ in {
       };
     };
 
+    skillMonitor.enable = lib.mkEnableOption "Show what the skills of agents are doing, with DankSkillMonitor";
+
     autoDoNotDisturb = {
       enable = lib.mkEnableOption "Automatically enable DMS Do Not Disturb while matching Hyprland applications are running";
 
@@ -726,6 +728,10 @@ in {
         DankDisplayControl = {
           enable = !compact;
           src = packagedPluginSource plugins.displaycontrol;
+        };
+        DankSkillMonitor = {
+          enable = !compact && cfg.skillMonitor.enable;
+          src = packagedPluginSource plugins.skillmonitor;
         };
         # First-party plugins (AvengeMedia/dms-plugins monorepo)
         DankActions = {

@@ -52,6 +52,7 @@ DMS = [
     "dms-plugins/diskusage",
     "dms-plugins/aiusage",
     "dms-plugins/displaycontrol",
+    "dms-plugins/skillmonitor",
 ]
 # `work`, `teams-chat` and `portal-receipts` follow `dev` and are in both app
 # groups (ADR-0089).
