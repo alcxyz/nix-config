@@ -196,6 +196,12 @@ in {
       enable = true;
       memoryPercent = 25;
     };
+    # Start a commit to the pools every 15 s instead of every 5 s. Databases
+    # and logs rewrite the same blocks all the time, and each commit writes
+    # them again (#1283). A power cut loses what a program did not force to
+    # disk since the last finished commit: about 15 s, and longer while a busy
+    # drive is still writing one.
+    boot.kernel.sysfs.module.zfs.parameters.zfs_txg_timeout = 15;
 
     fileSystems."/var/lib/calibre" = {
       device = appStateDatasets.calibre;
