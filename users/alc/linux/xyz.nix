@@ -337,6 +337,12 @@ in {
     respectExternalInhibitors = true;
   };
   services.dms.pluginSettings.dankAIUsage.enabled = true;
+  # Who uses the tools that agent threads share. Its place in the bar is chosen in DMS.
+  programs.dank-material-shell.plugins.SharedTools = {
+    enable = true;
+    src = inputs.pandora.dmsPlugins.sharedTools;
+  };
+  services.dms.pluginSettings.sharedTools.enabled = true;
   services.dms.pluginSettings.dankSession = {
     enabled = true;
     # Saving, restoration, frequency, and exclusions are user-owned in the UI.
