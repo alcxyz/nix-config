@@ -189,6 +189,13 @@ in {
     # Keep swap as an OOM safety net, but prefer retaining latency-sensitive
     # desktop and game memory over filesystem cache during routine pressure.
     boot.kernel.sysctl."vm.swappiness" = 10;
+    # Swap to compressed RAM first. Swapping wrote 65 GB in 12.5 hours to the
+    # system drive, a fifth of all its writes (#1283). The disk swap has a
+    # lower priority and takes what does not fit.
+    zramSwap = {
+      enable = true;
+      memoryPercent = 25;
+    };
 
     fileSystems."/var/lib/calibre" = {
       device = appStateDatasets.calibre;

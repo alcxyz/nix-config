@@ -302,8 +302,9 @@ in {
     # its hard limit at 64% (39.9 GiB of 62.3 GiB), with the 8G of zram for
     # CI's volumes, which no cgroup is charged for, beside it, leaves
     # 14.4 GiB for the desktop, the services and the ZFS ARC, which shrinks
-    # under pressure. Its low weights make all building yield to desktop,
-    # game and media work. CI's own limits, 51% throttle, 56% hard limit
+    # under pressure. The zram swap (storage.nix), which no cgroup is charged
+    # for either, comes out of that too. The slice's low weights make all
+    # building yield to desktop, game and media work. CI's own limits, 51% throttle, 56% hard limit
     # (each 8G of zram, 12.8%, below what they were with the volumes in the
     # tmpfs) and half the CPUs, are split across the CI units, since the
     # slice also holds the daemon:

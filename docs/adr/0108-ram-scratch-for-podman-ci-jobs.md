@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-11-08
-**Amended:** 2026-11-10, a second pool slot on xyz sharing a 24G scratch ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027)); 2026-11-11, one memory budget for the nix-daemon and CI on xyz; 2026-11-12, volumes on disk beside the image store, since BuildKit builds that run dpkg failed with their state on tmpfs; 2026-11-12, any container that no running job owns resets the scratch at the next quiet check; 2026-11-12, volumes in an ext4 filesystem on zram, set aside from CI's memory, instead of on disk; 2026-11-13, a full scratch or volume filesystem drains a running pool job instead of skipping the reset for it; 2026-12-26, images come straight from their registries instead of a LAN cache ([#917](https://git.alc.xyz/alcxyz/nix-config/issues/917))
+**Amended:** 2026-11-10, a second pool slot on xyz sharing a 24G scratch ([#1027](https://git.alc.xyz/alcxyz/nix-config/issues/1027)); 2026-11-11, one memory budget for the nix-daemon and CI on xyz; 2026-11-12, volumes on disk beside the image store, since BuildKit builds that run dpkg failed with their state on tmpfs; 2026-11-12, any container that no running job owns resets the scratch at the next quiet check; 2026-11-12, volumes in an ext4 filesystem on zram, set aside from CI's memory, instead of on disk; 2026-11-13, a full scratch or volume filesystem drains a running pool job instead of skipping the reset for it; 2026-12-26, images come straight from their registries instead of a LAN cache ([#917](https://git.alc.xyz/alcxyz/nix-config/issues/917)); 2027-01-02, xyz swaps to zram ([#1283](https://git.alc.xyz/alcxyz/nix-config/issues/1283))
 **History:** [replaced text](archive/0108-ram-scratch-for-podman-ci-jobs-history.md)
 **Applies to:** `modules/nixos/services/forgejo-actions-runner/podman-canary.nix`,
 `podman-scratch-prepare.sh`, `podman-volumes-prepare.sh`, the runner module's `resourcePolicy`, the store reset of
@@ -93,7 +93,7 @@ survive reboots.
   directory for the API's user. The device is the unit's own, added through
   `/sys/class/zram-control/hot_add` and recorded in
   `/run/forgejo-podman-volumes.device`, never `zram0`, which zram swap
-  takes; none of the four hosts uses zram swap or `services.zram-generator`.
+  takes. Only xyz uses zram swap.
   The data is thrown away at the next start, so the filesystem has no
   journal, which would only add writes and an abort that turns it
   read-only, and no blocks reserved for root; it has 4 KiB blocks, so a
@@ -249,18 +249,21 @@ survive reboots.
   units stay directly in `forgejobuilds.slice`, so their cgroup paths, which
   workflows in many repositories name as the BuildKit cgroup-parent, do not
   change. When both are busy they compete inside the budget, and at its
-  limit the kernel kills the largest process in it, normally a build,
-  never anything outside. With the zram, that leaves 14.4 GiB for the
-  desktop (about 14 GiB in November 2026), the services and the ZFS ARC,
-  which shrinks under pressure to 2 GiB, so with both full and a busy
-  desktop the rest of the host has little margin left. The zram's 8G is
-  set aside even while it holds little, so the nix-daemon's builds have
-  8G less room than before when CI is idle. The low weights make all building, deploy
-  builds included, yield to the desktop. CI's CPU shares are set at runtime
-  from the processor count, by the resource policy unit and by the
-  nix-daemon's start, which also clears a ceiling left on the slice. xev,
-  nex and nux run no shared budget: CI's limits stay on their slice and
-  their nix-daemon outside it.
+  limit the kernel kills the largest process in it, normally a build, never
+  anything outside. With the zram, that leaves 14.4 GiB for the desktop
+  (about 14 GiB in November 2026), the services and the ZFS ARC, which
+  shrinks under pressure to 2 GiB, so with both full and a busy desktop the
+  rest of the host has little margin left. Since 2027-01-02 xyz's swap goes
+  to a zram device of its own first, up to a quarter of the RAM before
+  compression, which no cgroup is charged for either and which comes out of
+  that margin ([#1283](https://git.alc.xyz/alcxyz/nix-config/issues/1283)).
+  The volume zram's 8G is set aside even while it holds little, so the
+  nix-daemon's builds have 8G less room than before when CI is idle. The low
+  weights make all building, deploy builds included, yield to the desktop.
+  CI's CPU shares are set at runtime from the processor count, by the
+  resource policy unit and by the nix-daemon's start, which also clears a
+  ceiling left on the slice. xev, nex and nux run no shared budget: CI's
+  limits stay on their slice and their nix-daemon outside it.
 - **Cgroup-parent for BuildKit.** A Podman pool job that starts BuildKit
   through the rootless API must give the API's delegated cgroup,
   `/forgejobuilds.slice/forgejo-runner-podman.service`, as its

@@ -253,3 +253,9 @@ Before the hosts stopped using the LAN image cache ([#917](https://git.alc.xyz/a
 
 images are pulled again once
 through the LAN cache.
+
+## Text replaced on 2027-01-02
+
+Before xyz swapped to zram ([#1283](https://git.alc.xyz/alcxyz/nix-config/issues/1283)):
+
+> takes; none of the four hosts uses zram swap or `services.zram-generator`.
