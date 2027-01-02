@@ -54,16 +54,12 @@ in {
     inputs.nix-secrets.nixosModules.k8sApiVipPolicy
     inputs.nix-secrets.nixosModules.k3sClusterSecrets
     inputs.nix-secrets.nixosModules.openbaoClusterPolicy
-    "${configDir}/modules/nixos/services/rustfs-native/default.nix"
-    inputs.nix-secrets.nixosModules.rustfsApplicationPolicy
     "${configDir}/modules/nixos/virtualisation/k3s/default.nix"
     "${configDir}/modules/nixos/virtualisation/longhorn-prereqs/default.nix"
     "${configDir}/modules/nixos/services/netbird/default.nix"
   ];
 
   alc.private.openbaoClusterPolicy.enable = true;
-  alc.private.rustfsApplication.enable = true;
-  alc.private.rustfsApplication.vipEnable = true;
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
 

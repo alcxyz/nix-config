@@ -19,7 +19,7 @@ copies too much transient data or risks omitting important application state.
 
 The host also holds the independent replica of the Kubernetes backup target,
 whose authoritative copy is on another host
-([ADR-0052](0052-xev-primary-k8s-backup-target.md)). Local-data protection and
+([ADR-0052](archive/0052-xev-primary-k8s-backup-target.md)). Local-data protection and
 that replica have different roles and are kept apart.
 
 ## Decision

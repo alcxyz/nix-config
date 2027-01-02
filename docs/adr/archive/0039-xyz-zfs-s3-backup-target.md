@@ -1,6 +1,6 @@
 # ADR-0039: xyz ZFS-backed S3 target for cluster backups
 
-**Status:** Superseded by [ADR-0052](../0052-xev-primary-k8s-backup-target.md)
+**Status:** Superseded by [ADR-0052](0052-xev-primary-k8s-backup-target.md)
 **Date:** 2026-05-06
 **Applies to:** host-level object storage and Kubernetes backup posture
 

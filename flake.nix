@@ -135,20 +135,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Application storage is qualified independently of the backup service.
-    rustfs-app = {
-      url = "github:rustfs/rustfs/1.0.0-rc.6";
-      inputs.nixpkgs.follows = "rustfs-nixpkgs";
-    };
-
     rustfs = {
       url = "github:rustfs/rustfs/1.0.0-beta.10";
       inputs.nixpkgs.follows = "rustfs-nixpkgs";
       inputs.rust-overlay.follows = "rustfs-rust-overlay";
     };
 
-    # No binary cache serves the RustFS pins, so following the root nixpkgs
-    # rebuilt both Rust workspaces on every update. They build from these
+    # No binary cache serves the RustFS pin, so following the root nixpkgs
+    # rebuilt its Rust workspace on every update. It builds from these
     # revision pins instead, which move only on purpose. The backup
     # service's rust-overlay is past the deprecated stdenv.isLinux and
     # stdenv.isDarwin, and the beta builds with its latest stable Rust.

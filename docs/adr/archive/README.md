@@ -17,6 +17,7 @@ archived number.
 | [ADR-0013 history](0013-safe-nix-gc-no-generation-deletion-history.md) | Safe Nix GC with guarded generation retention | History of [ADR-0013](../0013-safe-nix-gc-no-generation-deletion.md) |
 | [ADR-0016 history](0016-devlog-go-binary-with-weekly-hedgedoc-history.md) | Devlog as Go binary with weekly summaries | History of [ADR-0016](../0016-devlog-go-binary-with-weekly-hedgedoc.md) |
 | [ADR-0017 history](0017-k3s-cluster-topology-history.md) | k3s cluster topology for the current homelab phase | History of [ADR-0017](../0017-k3s-cluster-topology.md) |
+| [ADR-0021](0021-rustfs-s3-object-storage.md) | RustFS as S3-compatible object storage | Retired 2027-01-02 |
 | [ADR-0022](0022-universal-agent-instructions.md) | Universal agent instructions via AGENTS.md | Moved to a private repository on 2026-10-29 |
 | [ADR-0027](0027-wcap-pipewire-virtual-sink-audio-isolation.md) | Retired PipeWire virtual sink for per-app audio isolation (wcap) | Retired 2026-06-04 |
 | [ADR-0028](0028-agent-instruction-sync-check.md) | Agent instruction sync via packaged check-agent-sync tool | Superseded by [ADR-0022](0022-universal-agent-instructions.md) |
@@ -24,7 +25,7 @@ archived number.
 | [ADR-0030 history](0030-declarative-shared-user-policy-configs-history.md) | Declarative deployment for shared user policy configs | History of [ADR-0030](../0030-declarative-shared-user-policy-configs.md); live instruction links replaced 2026-11-02 |
 | [ADR-0035 history](0035-host-kernel-policy-history.md) | Host kernel policy | History of [ADR-0035](../0035-host-kernel-policy.md) |
 | [ADR-0038](0038-unifi-native-active-passive.md) | UniFi native NixOS active/passive runtime | Retired 2026-08-19, superseded by [ADR-0060](../0060-gateway-owned-unifi-and-independent-dns.md) |
-| [ADR-0039](0039-xyz-zfs-s3-backup-target.md) | xyz ZFS-backed S3 target for cluster backups | Superseded by [ADR-0052](../0052-xev-primary-k8s-backup-target.md) |
+| [ADR-0039](0039-xyz-zfs-s3-backup-target.md) | xyz ZFS-backed S3 target for cluster backups | Superseded by [ADR-0052](0052-xev-primary-k8s-backup-target.md) |
 | [ADR-0040](0040-unifi-automatic-ha-target.md) | UniFi automatic HA target | Retired 2026-08-19, superseded by [ADR-0060](../0060-gateway-owned-unifi-and-independent-dns.md) |
 | [ADR-0041 history](0041-native-forgejo-actions-runners-history.md) | Native Forgejo Actions runners | History of [ADR-0041](../0041-native-forgejo-actions-runners.md) |
 | [ADR-0042](0042-shared-media-group-permissions.md) | Shared media group permissions for torrent and Stash storage | Superseded by the `tank` storage rebuild |
@@ -35,7 +36,8 @@ archived number.
 | [ADR-0047 history](0047-k8s-api-vip-history.md) | Kubernetes API floating VIP | History of [ADR-0047](../0047-k8s-api-vip.md) |
 | [ADR-0050 history](0050-xyz-appstate-and-local-backup-boundary-history.md) | xyz appstate and local backup boundary | History of [ADR-0050](../0050-xyz-appstate-and-local-backup-boundary.md) |
 | [ADR-0051 history](0051-xev-replaces-rpi0-k3s-server-history.md) | xev replaces rpi0 as a k3s server | History of [ADR-0051](../0051-xev-replaces-rpi0-k3s-server.md) |
-| [ADR-0052 history](0052-xev-primary-k8s-backup-target-history.md) | xev primary Kubernetes backup target with xyz ZFS replica | History of [ADR-0052](../0052-xev-primary-k8s-backup-target.md) |
+| [ADR-0052](0052-xev-primary-k8s-backup-target.md) | xev primary Kubernetes backup target with xyz ZFS replica | Retired 2027-01-02 |
+| [ADR-0052 history](0052-xev-primary-k8s-backup-target-history.md) | xev primary Kubernetes backup target with xyz ZFS replica | History of [ADR-0052](0052-xev-primary-k8s-backup-target.md) |
 | [ADR-0053 history](0053-controller-first-xps-couch-session-history.md) | Controller-first XPS couch session | History of [ADR-0053](../0053-controller-first-xps-couch-session.md) |
 | [ADR-0056 history](0056-containerized-remote-browser-streaming-history.md) | Containerized remote browser streaming | History of [ADR-0056](../0056-containerized-remote-browser-streaming.md) |
 | [ADR-0057](0057-kubernetes-managed-protected-browser-mobility.md) | Kubernetes-managed Wolf browser mobility | Superseded by [ADR-0061](../0061-retire-xyz-k3s-agent.md) on 2026-08-28 |

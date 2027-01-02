@@ -359,8 +359,6 @@ in {
       "xyz-appstate-backup.service"
       "xyz-k8s-backup.service"
       "xyz-home-backup.service"
-      "k8s-backup-s3-mirror.service"
-      "k8s-backup-rustfs.service"
       "snapshot-restic-home-maintenance.service"
       "snapshot-restic-home-full-check.service"
     ];

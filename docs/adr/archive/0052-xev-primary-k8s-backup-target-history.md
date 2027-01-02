@@ -1,4 +1,4 @@
-**History of** [ADR-0052](../0052-xev-primary-k8s-backup-target.md): text replaced on 2026-10-28.
+**History of** [ADR-0052](0052-xev-primary-k8s-backup-target.md): text replaced on 2026-10-28.
 
 # ADR-0052: xev primary Kubernetes backup target with xyz ZFS replica
 

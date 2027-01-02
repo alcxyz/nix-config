@@ -304,17 +304,6 @@ in {
       };
     };
 
-    systemd.services.k8s-backup-rustfs.serviceConfig = {
-      Slice = "xyz-backups.slice";
-      Nice = 15;
-      IOSchedulingClass = "idle";
-      CPUSchedulingPolicy = "idle";
-    };
-    systemd.services.k8s-backup-s3-mirror.serviceConfig.Slice = "xyz-backups.slice";
-    # xev's backup store is out of service until it returns (gitops #1318), and
-    # listing it fails the whole pass, so mirror only the extra sources meanwhile.
-    # Remove this when xev is back.
-    services.k8s-backup-s3.mirrorDefaultSourceEnabled = false;
     systemd.services.xyz-home-backup.serviceConfig.Slice = "xyz-backups.slice";
     systemd.services.snapshot-restic-home-maintenance.serviceConfig.Slice = "xyz-backups.slice";
     systemd.services.snapshot-restic-home-full-check.serviceConfig.Slice = "xyz-backups.slice";

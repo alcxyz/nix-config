@@ -1,11 +1,16 @@
 # ADR-0052: xev primary Kubernetes backup target with xyz ZFS replica
 
-**Status:** Accepted
+**Status:** Retired (2027-01-02)
 **Date:** 2026-07-18
 **Amended:** 2026-11-07
-**History:** [replaced text](archive/0052-xev-primary-k8s-backup-target-history.md)
+**History:** [replaced text](0052-xev-primary-k8s-backup-target-history.md)
 **Applies to:** host-level S3 backups, replica storage, and backup clients
-**Supersedes:** [ADR-0039](archive/0039-xyz-zfs-s3-backup-target.md)
+**Supersedes:** [ADR-0039](0039-xyz-zfs-s3-backup-target.md)
+
+The cluster that wrote these backups is stopped
+([ADR-0111](../0111-stop-k3s-on-a-host-that-keeps-its-data.md)), and the services that replaced it have their
+own backups. Neither host runs the target or the mirror. What they hold is kept
+until the owner releases it.
 
 ## Context
 
@@ -29,7 +34,7 @@ redirected to the `xev` target on 2026-07-19.
 Keep snapshot history directly at the replica destination. A further local
 replication of that replica is unnecessary; mirrored storage instead protects
 backups of local durable data, as recorded in
-[ADR-0050](0050-xyz-appstate-and-local-backup-boundary.md). Retention prunes
+[ADR-0050](../0050-xyz-appstate-and-local-backup-boundary.md). Retention prunes
 only snapshots owned by that mirror job and preserves migrated history.
 
 A mirror host can name a weekly day for its full pass. Without one, every pass
@@ -56,7 +61,7 @@ exhaustion requires explicit operator action before replication can resume.
 Backup writers use only the authoritative endpoint. Replication has one source
 and one destination, and reversing those roles is an explicit recovery action.
 The replica remains separate from later bulk-storage ownership changes, as
-recorded by [ADR-0064](0064-keep-secure-storage-on-xyz.md).
+recorded by [ADR-0064](../0064-keep-secure-storage-on-xyz.md).
 
 Pin the object-store implementation to a reviewed release. Concrete versions
 and storage-specific tuning belong to the private operational record.

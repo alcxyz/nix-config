@@ -15,8 +15,6 @@
     inputs.nix-secrets.nixosModules.k8sApiVipPolicy
     inputs.nix-secrets.nixosModules.k3sClusterSecrets
     inputs.nix-secrets.nixosModules.openbaoClusterPolicy
-    "${configDir}/modules/nixos/services/rustfs-native/default.nix"
-    inputs.nix-secrets.nixosModules.rustfsApplicationPolicy
     "${configDir}/modules/nixos/virtualisation/k3s/default.nix"
     "${configDir}/modules/nixos/virtualisation/longhorn-prereqs/default.nix"
     "${configDir}/modules/nixos/services/netbird/default.nix"
@@ -24,8 +22,6 @@
   ];
 
   alc.private.openbaoClusterPolicy.enable = true;
-  alc.private.rustfsApplication.enable = true;
-  alc.private.rustfsApplication.vipEnable = true;
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
@@ -81,14 +77,7 @@
     # Hold the runners while the disk is low, and report a runner left off
     # (ADR-0106).
     runnerHold = {
-      diskSpace = {
-        enable = true;
-        # Lower than the other hosts' 15% and 20% while the data of the stopped
-        # cluster still fills the disk. Even 10% is 90 GiB here. Remove both
-        # lines when that data is gone.
-        drainFreePercent = 10;
-        recoveryFreePercent = 14;
-      };
+      diskSpace.enable = true;
       alert.enable = true;
     };
     # Reset the Podman store offline while the runners are idle (ADR-0105).

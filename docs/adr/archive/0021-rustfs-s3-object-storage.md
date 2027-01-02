@@ -1,8 +1,11 @@
 # ADR-0021: RustFS as S3-compatible object storage
 
-**Status:** Accepted
+**Status:** Retired (2027-01-02)
 **Date:** 2026-04-26
 **Applies to:** Application object storage
+
+The applications that used the store keep their files on their hosts, and no
+host runs a member of it. Its module is removed.
 
 ## Context
 
@@ -27,7 +30,7 @@ independent backups or restore qualification.
 
 Keep backup storage separate under
 [ADR-0052](0052-xev-primary-k8s-backup-target.md).
-[ADR-0039](archive/0039-xyz-zfs-s3-backup-target.md) records the superseded first placement
+[ADR-0039](0039-xyz-zfs-s3-backup-target.md) records the superseded first placement
 of that backup role. Do not use the application object store as its own sole
 recovery target.
 
