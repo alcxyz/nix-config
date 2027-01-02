@@ -1055,11 +1055,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798894073,
-        "narHash": "sha256-1mW7lemyAcD5lmCgLeYryVBVpSxM0CyP3qVYnZvMT4k=",
+        "lastModified": 1798911187,
+        "narHash": "sha256-uQeerSgn7PhtUbdWnit5Ql1CzoS0mDbMzPXaf2YYZp4=",
         "ref": "dev",
-        "rev": "1ccab32e60d5aacb1e911d90b4b7ab56e52e5dd1",
-        "revCount": 15,
+        "rev": "6e40c580fb94561fc93edc109a7f409bdd2b9b0f",
+        "revCount": 16,
         "type": "git",
         "url": "ssh://git@git-ssh.alc.xyz/alcxyz/portal-receipts.git"
       },
